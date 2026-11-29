@@ -85,7 +85,9 @@ const favicons: Favicon[] =
 
 // const siteLang = siteConfig.lang.replace('_', '-')
 if (!lang) {
-	lang = `${siteConfig.lang}`;
+	// Fall back to the per-request locale the middleware resolved from the URL
+	// (e.g. /ja/...) before defaulting to the site's static config value.
+	lang = Astro.locals.lang ?? `${siteConfig.lang}`;
 }
 const siteLang = lang.replace("_", "-");
 

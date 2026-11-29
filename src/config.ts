@@ -42,13 +42,13 @@ export const navBarConfig: NavBarConfig = {
 		LinkPreset.Home,
 		LinkPreset.Archive,
 		{
-			name: "Works",
+			name: "作品",
 			nameJa: "作品",
 			url: "/works/",
 			urlJa: "/ja/works/",
 		},
 		{
-			name: "Tools",
+			name: "工具",
 			nameJa: "ツール",
 			url: "/tools/",
 			urlJa: "/ja/tools/",

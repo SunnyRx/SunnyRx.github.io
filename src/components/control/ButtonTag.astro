@@ -7,7 +7,10 @@ interface Props {
 }
 const { dot, href, label }: Props = Astro.props;
 ---
-<a href={href} aria-label={label} class="btn-regular h-8 text-sm px-3 rounded-lg">
-    {dot && <div class="h-1 w-1 bg-[var(--btn-content)] dark:bg-[var(--card-bg)] transition rounded-md mr-2"></div>}
+<a href={href} aria-label={label} class="h-8 text-sm px-3 rounded-lg transition flex items-center justify-center
+    border border-[var(--line-divider)] bg-transparent
+    text-black/60 dark:text-white/70
+    hover:text-[var(--primary)] hover:border-[var(--primary)]">
+    {dot && <div class="h-1 w-1 bg-black/40 dark:bg-white/40 transition rounded-md mr-2"></div>}
     <slot></slot>
 </a>

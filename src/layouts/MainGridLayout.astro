@@ -11,7 +11,6 @@ import { siteConfig } from "../config";
 import {
 	BANNER_HEIGHT_HOME,
 	BANNER_HEIGHT_EXTEND,
-	MAIN_PANEL_OVERLAPS_BANNER_HEIGHT,
 } from "../constants/constants";
 import Layout from "./Layout.astro";
 
@@ -37,7 +36,7 @@ const hasBannerCredit =
 const hasBannerLink = !!siteConfig.banner.credit.url;
 
 const mainPanelTop = siteConfig.banner.enable
-	? `max(6.5rem, calc(${BANNER_HEIGHT_HOME}vh - ${MAIN_PANEL_OVERLAPS_BANNER_HEIGHT}rem))`
+	? `max(6.5rem, calc(${BANNER_HEIGHT_HOME}vh + 1.5rem))`
 	: "5.5rem";
 ---
 

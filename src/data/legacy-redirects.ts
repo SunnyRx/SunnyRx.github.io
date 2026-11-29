@@ -25,7 +25,7 @@ export const legacyRedirects: Record<string, string> = {
   "/2023/03/03/About-AI-Art-Generator/": "/posts/about-ai-art-generator/",
   "/2023/03/11/Form-Jekyll-To-Nobelium/": "/posts/form-jekyll-to-nobelium/",
   "/2023/03/11/Generating-prompt-with-ChatGPT-and-dreamlike-anime/": "/posts/generating-prompt-with-chatgpt-and-dreamlike-anime/",
-  "/2023/04/30/Casual-talk-about-Subnautica/": "/posts/casual-talk-about-subnautica/",
+  "/2023/03/11/Casual-talk-about-Subnautica/": "/posts/casual-talk-about-subnautica/",
   "/2023/06/27/Android-SDK-is-missing-required-platform-API/": "/posts/android-sdk-is-missing-required-platform-api/",
   "/2023/11/24/From-Nobelium-To-Jekyll/": "/posts/from-nobelium-to-jekyll/",
   "/2023/11/25/Create-A-Logseq-Memo-Prompt/": "/posts/create-a-logseq-memo-prompt/",

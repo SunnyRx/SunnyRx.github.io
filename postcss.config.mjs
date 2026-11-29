@@ -4,10 +4,5 @@ import postcssNesting from 'tailwindcss/nesting/index.js';
 import tailwindcss from 'tailwindcss';
 
 export default {
-    plugins: {
-        'postcss-import': postcssImport,          // to combine multiple css files
-        'tailwindcss/nesting': postcssNesting,
-        tailwindcss: tailwindcss,
-        autoprefixer: autoprefixer,                // restores the vendor prefixing @astrojs/tailwind used to inject
-    }
+    plugins: [postcssImport, postcssNesting, tailwindcss, autoprefixer]
 };

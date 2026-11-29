@@ -29,7 +29,7 @@ const jaPosts = await getSortedJapanesePosts();
             <ul class="space-y-4">
                 {jaPosts.map((post) => (
                     <li class="border-b border-dashed border-[var(--line-divider)] pb-4 last:border-b-0 last:pb-0">
-                        <a href={getPostUrlBySlug(post.slug)} class="group block">
+                        <a href={getPostUrlBySlug(post.id)} class="group block">
                             <div class="text-xs text-black/45 dark:text-white/45 mb-1">
                                 {formatDateToYYYYMMDD(post.data.published)}
                             </div>

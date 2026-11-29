@@ -1,4 +1,5 @@
 ---
+import { render } from "astro:content";
 import path from "node:path";
 import License from "@components/misc/License.astro";
 import Markdown from "@components/misc/Markdown.astro";
@@ -17,13 +18,13 @@ import { formatDateToYYYYMMDD } from "../../utils/date-utils";
 export async function getStaticPaths() {
 	const blogEntries = await getSortedPosts();
 	return blogEntries.map((entry) => ({
-		params: { slug: entry.slug },
+		params: { slug: entry.id },
 		props: { entry },
 	}));
 }
 
 const { entry } = Astro.props;
-const { Content, headings, remarkPluginFrontmatter } = await entry.render();
+const { Content, headings, remarkPluginFrontmatter } = await render(entry);
 const translations = await getPostTranslations(entry.data.translationKey);
 const defaultTranslation =
 	translations.find((t) => t.lang === "zh_CN") || translations[0];
@@ -97,7 +98,7 @@ const jsonLd = {
                         <Icon name="material-symbols:translate-rounded" class="text-base" />
                     </span>
                     {translations.map((t) => {
-                        const isCurrent = t.slug === entry.slug;
+                        const isCurrent = t.slug === entry.id;
                         return isCurrent ? (
                             <span class="px-2.5 py-0.5 rounded-md bg-[var(--primary)] text-white font-medium">
                                 {t.label}
@@ -135,7 +136,7 @@ const jsonLd = {
                 <Content />
             </Markdown>
 
-            {licenseConfig.enable && <License title={entry.data.title} slug={entry.slug} pubDate={entry.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
+            {licenseConfig.enable && <License title={entry.data.title} slug={entry.id} pubDate={entry.data.published} class="mb-6 rounded-xl license-container onload-animation"></License>}
 
             <!-- Comments placeholder: Mount Twikoo here after launch and re-init on Swup content:replace -->
         </div>

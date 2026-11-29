@@ -1,8 +1,8 @@
 import { type CollectionEntry, getCollection } from "astro:content";
 import { getCategoryUrl, getPostUrlBySlug } from "@utils/url-utils.ts";
 
-export function isJapanesePost(post: { slug: string; data: { lang?: string } }): boolean {
-	return post.slug.startsWith("ja/") || post.data.lang === "ja";
+export function isJapanesePost(post: { id: string; data: { lang?: string } }): boolean {
+	return post.id.startsWith("ja/") || post.data.lang === "ja";
 }
 
 // Retrieve posts and sort them by publication date
@@ -27,11 +27,11 @@ export async function getSortedPosts() {
 	const sorted = await getRawSortedPosts("default");
 
 	for (let i = 1; i < sorted.length; i++) {
-		sorted[i].data.nextSlug = sorted[i - 1].slug;
+		sorted[i].data.nextSlug = sorted[i - 1].id;
 		sorted[i].data.nextTitle = sorted[i - 1].data.title;
 	}
 	for (let i = 0; i < sorted.length - 1; i++) {
-		sorted[i].data.prevSlug = sorted[i + 1].slug;
+		sorted[i].data.prevSlug = sorted[i + 1].id;
 		sorted[i].data.prevTitle = sorted[i + 1].data.title;
 	}
 
@@ -42,11 +42,11 @@ export async function getSortedJapanesePosts() {
 	const sorted = await getRawSortedPosts("ja");
 
 	for (let i = 1; i < sorted.length; i++) {
-		sorted[i].data.nextSlug = sorted[i - 1].slug;
+		sorted[i].data.nextSlug = sorted[i - 1].id;
 		sorted[i].data.nextTitle = sorted[i - 1].data.title;
 	}
 	for (let i = 0; i < sorted.length - 1; i++) {
-		sorted[i].data.prevSlug = sorted[i + 1].slug;
+		sorted[i].data.prevSlug = sorted[i + 1].id;
 		sorted[i].data.prevTitle = sorted[i + 1].data.title;
 	}
 
@@ -79,9 +79,9 @@ export async function getPostTranslations(
 				lang: isJa ? "ja" : "zh_CN",
 				hreflang: isJa ? "ja" : "zh-Hans",
 				label: isJa ? "日本語" : "中文",
-				url: getPostUrlBySlug(post.slug),
+				url: getPostUrlBySlug(post.id),
 				title: post.data.title,
-				slug: post.slug,
+				slug: post.id,
 			};
 		})
 		.sort((a, b) => (a.lang === "zh_CN" ? -1 : b.lang === "zh_CN" ? 1 : 0));
@@ -95,7 +95,7 @@ export async function getSortedPostsList(): Promise<PostForList[]> {
 	const sortedFullPosts = await getRawSortedPosts("default");
 
 	const sortedPostsList = sortedFullPosts.map((post) => ({
-		slug: post.slug,
+		slug: post.id,
 		data: post.data,
 	}));
 

@@ -66,9 +66,24 @@ export const profileConfig: ProfileConfig = {
 		"暮らしを愛し、夢を追う魔法使い。ちょっと抜けてるけど、ただ自分のやりたいことをやりたいだけ。",
 	links: [
 		{
-			name: "Twitter",
-			icon: "fa6-brands:twitter",
-			url: "https://twitter.com/SunnyRx",
+			name: "X",
+			icon: "fa6-brands:x-twitter",
+			url: "https://x.com/SunnyRx",
+		},
+		{
+			name: "Bluesky",
+			icon: "fa6-brands:bluesky",
+			url: "https://bsky.app/profile/sunnyrx.bsky.social",
+		},
+		{
+			name: "Bilibili",
+			icon: "fa6-brands:bilibili",
+			url: "https://space.bilibili.com/11865",
+		},
+		{
+			name: "itch.io",
+			icon: "fa6-brands:itch-io",
+			url: "https://sunnyrx.itch.io/",
 		},
 		{
 			name: "Steam",

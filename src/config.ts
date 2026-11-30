@@ -10,7 +10,7 @@ import { LinkPreset } from "./types/config";
 export const siteConfig: SiteConfig = {
 	title: "Weekend",
 	subtitle: "热心的博客",
-	subtitleJa: "Sunny Rx のブログ",
+	subtitleJa: "熱心のブログ",
 	lang: "zh_CN",
 	themeColor: {
 		hue: 205,

@@ -4,6 +4,10 @@
 
 主题基于 [Fuwari](https://github.com/saicaca/fuwari) 做了大量修改，已经不是模板原样。
 
+## 背景
+
+这个博客从 2015 年 12 月写到现在，最早的一篇是 2015-12-20 的 Cocos2d-x 笔记。原来的 Jekyll / Hux 主题用了十年，之后想换成更现代的构建方式，但不想丢掉 Hux 那种简洁、以阅读为中心的版式——所以迁到 Astro 7 + Fuwari，再把界面收敛回接近 Hux 的克制风格。
+
 ## 和上游的差异
 
 - **双语**：中文文章在 `src/content/posts/`，日语文章在 `src/content/posts/ja/`，通过 `translationKey` 互相关联；导航、界面文案、日期与阅读时长都按语言切换。

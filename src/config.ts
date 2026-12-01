@@ -73,7 +73,7 @@ export const profileConfig: ProfileConfig = {
 		{
 			name: "Bluesky",
 			icon: "fa6-brands:bluesky",
-			url: "https://bsky.app/profile/sunnyrx.bsky.social",
+			url: "https://bsky.app/profile/sunnyrx.com",
 		},
 		{
 			name: "Bilibili",

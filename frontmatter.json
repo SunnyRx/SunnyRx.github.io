@@ -58,7 +58,12 @@
         },
         {
           "title": "language",
-          "name": "language",
+          "name": "lang",
+          "type": "string"
+        },
+        {
+          "title": "translationKey",
+          "name": "translationKey",
           "type": "string"
         }
       ]

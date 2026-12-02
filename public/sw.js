@@ -1,4 +1,8 @@
 // Self-destructing Service Worker to cleanly retire the legacy Jekyll/Hux PWA cache.
+const scopePath = new URL(self.registration.scope).pathname;
+const cacheNamespace = `main-${encodeURIComponent(scopePath)}-`;
+const legacyRootCaches = ["main-precache-then-runtime", "main-precache-v1", "main-runtime"];
+
 self.addEventListener("install", () => {
 	self.skipWaiting();
 });
@@ -8,7 +12,11 @@ self.addEventListener("activate", (event) => {
 		(async () => {
 			try {
 				const cacheNames = await caches.keys();
-				await Promise.all(cacheNames.map((name) => caches.delete(name)));
+				const blogCaches = cacheNames.filter((name) =>
+					name.startsWith(cacheNamespace) ||
+					(scopePath === "/" && legacyRootCaches.includes(name)),
+				);
+				await Promise.all(blogCaches.map((name) => caches.delete(name)));
 			} catch {
 				// Ignore storage errors during cleanup
 			}

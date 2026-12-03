@@ -1,7 +1,10 @@
 import { type CollectionEntry, getCollection } from "astro:content";
 import { getCategoryUrl, getPostUrlBySlug } from "@utils/url-utils.ts";
 
-export function isJapanesePost(post: { id: string; data: { lang?: string } }): boolean {
+export function isJapanesePost(post: {
+	id: string;
+	data: { lang?: string };
+}): boolean {
 	return post.id.startsWith("ja/") || post.data.lang === "ja";
 }
 
@@ -23,7 +26,7 @@ async function getRawSortedPosts(scope: "default" | "ja" | "all" = "default") {
 	return sorted;
 }
 
-export async function getSortedPosts() {
+export async function getSortedPosts(): Promise<CollectionEntry<"posts">[]> {
 	const sorted = await getRawSortedPosts("default");
 
 	for (let i = 1; i < sorted.length; i++) {
@@ -38,7 +41,9 @@ export async function getSortedPosts() {
 	return sorted;
 }
 
-export async function getSortedJapanesePosts() {
+export async function getSortedJapanesePosts(): Promise<
+	CollectionEntry<"posts">[]
+> {
 	const sorted = await getRawSortedPosts("ja");
 
 	for (let i = 1; i < sorted.length; i++) {
@@ -68,7 +73,8 @@ export async function getPostTranslations(
 	if (!translationKey) return [];
 	const allPosts = await getRawSortedPosts("all");
 	const matched = allPosts.filter(
-		(post) => post.data.translationKey && post.data.translationKey === translationKey,
+		(post) =>
+			post.data.translationKey && post.data.translationKey === translationKey,
 	);
 	if (matched.length <= 1) return [];
 

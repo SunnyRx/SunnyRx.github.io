@@ -28,11 +28,21 @@ if (!fileExtensionRegex.test(fileName)) {
   fileName += ".md"
 }
 
-const targetDir = "./src/content/posts/"
-const fullPath = path.join(targetDir, fileName)
+const targetDir = path.resolve("./src/content/posts/")
+const fullPath = path.resolve(targetDir, fileName)
+const relativePath = path.relative(targetDir, fullPath)
+if (
+  relativePath === ".." ||
+  relativePath.startsWith(`..${path.sep}`) ||
+  path.isAbsolute(relativePath)
+) {
+  console.error("Error: Filename must resolve inside the posts directory")
+  process.exit(1)
+}
 
+const displayPath = path.relative(process.cwd(), fullPath)
 if (fs.existsSync(fullPath)) {
-  console.error(`Error: File ${fullPath} already exists `)
+  console.error(`Error: File ${displayPath} already exists `)
   process.exit(1)
 }
 
@@ -55,6 +65,6 @@ translationKey: ''
 ---
 `
 
-fs.writeFileSync(path.join(targetDir, fileName), content)
+fs.writeFileSync(fullPath, content)
 
-console.log(`Post ${fullPath} created`)
+console.log(`Post ${displayPath} created`)

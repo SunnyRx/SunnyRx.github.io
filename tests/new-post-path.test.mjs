@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -13,9 +14,7 @@ const projectRoot = path.resolve(
 const scriptPath = path.join(projectRoot, "scripts/new-post.js");
 
 async function createTempProject(run) {
-	const root = await mkdtemp(
-		path.join(process.env.TMPDIR ?? "/tmp", "new-post-test-"),
-	);
+	const root = await mkdtemp(path.join(tmpdir(), "new-post-test-"));
 	await mkdir(path.join(root, "src/content/posts"), { recursive: true });
 	try {
 		await run(root);
@@ -101,23 +100,40 @@ test("generated relative paths that escape posts are rejected", async () => {
 	});
 });
 
-test("rejects a posts symlink that would redirect a write outside the posts directory", async () => {
+test("rejects a posts directory link that would redirect a write outside the posts directory", async () => {
 	await createTempProject(async (root) => {
 		const postsDirectory = path.join(root, "src/content/posts");
-		await symlink(root, path.join(postsDirectory, "escape"), "dir");
+		const dirLinkType = process.platform === "win32" ? "junction" : "dir";
+		await symlink(root, path.join(postsDirectory, "escape"), dirLinkType);
 		const outsideTarget = path.join(root, "escaped-through-symlink.md");
 		const result = runNewPost(root, "escape/escaped-through-symlink.md");
 
 		assert.notEqual(result.status, 0);
 		assert.match(result.stderr, /must resolve inside the posts directory/);
 		assert.equal(existsSync(outsideTarget), false);
+	});
+});
 
+test("rejects a dangling file symlink inside posts before creating an outside target", async (t) => {
+	await createTempProject(async (root) => {
+		const postsDirectory = path.join(root, "src/content/posts");
 		const danglingTarget = path.join(root, "dangling-target.md");
-		await symlink(
-			danglingTarget,
-			path.join(postsDirectory, "dangling.md"),
-			"file",
-		);
+		try {
+			await symlink(
+				danglingTarget,
+				path.join(postsDirectory, "dangling.md"),
+				"file",
+			);
+		} catch (error) {
+			if (
+				process.platform === "win32" &&
+				(error?.code === "EPERM" || error?.code === "EACCES")
+			) {
+				t.skip("file symlinks require elevated privileges on Windows");
+				return;
+			}
+			throw error;
+		}
 		const danglingResult = runNewPost(root, "dangling.md");
 		assert.notEqual(danglingResult.status, 0);
 		assert.equal(existsSync(danglingTarget), false);

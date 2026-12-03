@@ -413,7 +413,7 @@ export function createSearchSession({
 				isSearchTarget(activeElement) ||
 				(pendingTarget === nextIsDesktop && isUnfocusedOrBody(activeElement));
 			cancelActiveSearch({ closePanel: true });
-			if (!focusWasInSearch) return;
+			if (externalPointerActive || !focusWasInSearch) return;
 			if (nextIsDesktop) {
 				const desktopInput = searchBarEl?.querySelector?.("input");
 				if (typeof desktopInput?.focus === "function") {

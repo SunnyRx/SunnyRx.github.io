@@ -28,19 +28,64 @@ if (!fileExtensionRegex.test(fileName)) {
   fileName += ".md"
 }
 
-const targetDir = "./src/content/posts/"
-const fullPath = path.join(targetDir, fileName)
+const targetDir = path.resolve("./src/content/posts/")
+const fullPath = path.resolve(targetDir, fileName)
+const relativePath = path.relative(targetDir, fullPath)
+if (
+  relativePath === ".." ||
+  relativePath.startsWith(`..${path.sep}`) ||
+  path.isAbsolute(relativePath)
+) {
+  console.error("Error: Filename must resolve inside the posts directory")
+  process.exit(1)
+}
 
-if (fs.existsSync(fullPath)) {
-  console.error(`Error: File ${fullPath} already exists `)
+if (!fs.existsSync(targetDir)) {
+  fs.mkdirSync(targetDir, { recursive: true })
+}
+
+const realTargetDir = fs.realpathSync(targetDir)
+const isWithinPosts = (candidate) => {
+  const relative = path.relative(realTargetDir, candidate)
+  return (
+    relative === "" ||
+    (relative !== ".." &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative))
+  )
+}
+const ensurePathWithinPosts = (candidate) => {
+  let existingPath = candidate
+  while (!fs.existsSync(existingPath)) {
+    const parentPath = path.dirname(existingPath)
+    if (parentPath === existingPath) break
+    existingPath = parentPath
+  }
+
+  if (!isWithinPosts(fs.realpathSync(existingPath))) {
+    console.error("Error: Filename must resolve inside the posts directory")
+    process.exit(1)
+  }
+}
+
+ensurePathWithinPosts(path.dirname(fullPath))
+const displayPath = path.relative(process.cwd(), fullPath)
+let targetEntryExists = false
+try {
+  fs.lstatSync(fullPath)
+  targetEntryExists = true
+} catch (error) {
+  if (error.code !== "ENOENT") throw error
+}
+if (targetEntryExists) {
+  console.error(`Error: File ${displayPath} already exists `)
   process.exit(1)
 }
 
 // recursive mode creates multi-level directories
 const dirPath = path.dirname(fullPath)
-if (!fs.existsSync(dirPath)) {
-    fs.mkdirSync(dirPath, { recursive: true })
-}
+fs.mkdirSync(dirPath, { recursive: true })
+ensurePathWithinPosts(dirPath)
 
 const content = `---
 title: ${args[0]}
@@ -55,6 +100,6 @@ translationKey: ''
 ---
 `
 
-fs.writeFileSync(path.join(targetDir, fileName), content)
+fs.writeFileSync(fullPath, content, { flag: "wx" })
 
-console.log(`Post ${fullPath} created`)
+console.log(`Post ${displayPath} created`)

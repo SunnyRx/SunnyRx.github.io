@@ -38,6 +38,9 @@ jobs:
       - name: Type check
         run: pnpm check
 
+      - name: TypeScript declaration check
+        run: pnpm type-check
+
       - name: Build site and Pagefind index
         run: pnpm build
 

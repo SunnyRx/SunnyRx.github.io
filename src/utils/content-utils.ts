@@ -1,4 +1,8 @@
 import { type CollectionEntry, getCollection } from "astro:content";
+import {
+	comparePostsByPublishedDate,
+	comparePostTranslations,
+} from "@utils/post-sort.ts";
 import { getCategoryUrl, getPostUrlBySlug } from "@utils/url-utils.ts";
 
 export function isJapanesePost(post: {
@@ -18,11 +22,7 @@ async function getRawSortedPosts(scope: "default" | "ja" | "all" = "default") {
 		return scope === "ja" ? isJa : !isJa;
 	});
 
-	const sorted = allBlogPosts.sort((a, b) => {
-		const dateA = new Date(a.data.published);
-		const dateB = new Date(b.data.published);
-		return dateA > dateB ? -1 : 1;
-	});
+	const sorted = allBlogPosts.sort(comparePostsByPublishedDate);
 	return sorted;
 }
 
@@ -90,7 +90,7 @@ export async function getPostTranslations(
 				slug: post.id,
 			};
 		})
-		.sort((a, b) => (a.lang === "zh_CN" ? -1 : b.lang === "zh_CN" ? 1 : 0));
+		.sort(comparePostTranslations);
 }
 
 export type PostForList = {

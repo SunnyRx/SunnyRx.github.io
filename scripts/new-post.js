@@ -88,7 +88,7 @@ fs.mkdirSync(dirPath, { recursive: true })
 ensurePathWithinPosts(dirPath)
 
 const content = `---
-title: ${args[0]}
+title: ${JSON.stringify(args[0])}
 published: ${getDate()}
 description: ''
 image: ''

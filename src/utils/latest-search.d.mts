@@ -2,6 +2,7 @@ export type LatestSearchHandlers<T> = {
 	onResults: (results: T[]) => void;
 	onError: (error: unknown) => void;
 	onSearching: (searching: boolean) => void;
+	clearBeforeSearch?: boolean;
 };
 
 export type LatestSearchRunner<T> = ((
@@ -35,14 +36,38 @@ export type SearchSessionOptions<T> = {
 	fallbackTimeoutMs?: number;
 };
 
+export type MediaQueryListLike = {
+	matches: boolean;
+	addEventListener?: (
+		type: "change",
+		listener: (event: { matches: boolean }) => void,
+	) => void;
+	removeEventListener?: (
+		type: "change",
+		listener: (event: { matches: boolean }) => void,
+	) => void;
+	addListener?: (listener: (event: { matches: boolean }) => void) => void;
+	removeListener?: (listener: (event: { matches: boolean }) => void) => void;
+};
+
 export type SearchSessionMountOptions = {
-	doc: Pick<Document, "addEventListener" | "removeEventListener"> | null;
+	doc:
+		| (Pick<Document, "addEventListener" | "removeEventListener"> & {
+				activeElement?: EventTarget | null;
+				body?: EventTarget | null;
+				documentElement?: EventTarget | null;
+				defaultView?: {
+					matchMedia?: (query: string) => MediaQueryListLike;
+				} | null;
+		  })
+		| null;
 	panel: HTMLElement | null;
 	searchBar: HTMLElement | null;
 	searchSwitch: HTMLElement | null;
 	MutationObserverCtor?: typeof MutationObserver;
 	setTimeoutFn?: typeof setTimeout;
 	clearTimeoutFn?: typeof clearTimeout;
+	matchMediaFn?: (query: string) => MediaQueryListLike | null;
 };
 
 export type SearchSession = {

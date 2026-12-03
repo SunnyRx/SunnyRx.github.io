@@ -1,4 +1,4 @@
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "parse5";
@@ -6,6 +6,7 @@ import { parse } from "parse5";
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const defaultOutputRoot = path.join(repositoryRoot, "dist");
 const validationOrigin = "https://site-output.invalid";
+const MAX_CYCLE_PREVIEW_NODES = 8;
 
 const REFRESH_CONTENT_PATTERN =
 	/^\s*\d+(?:\.\d+)?\s*[;,]\s*url\s*=\s*(?:"([^"]*)"|'([^']*)'|(.*?))\s*$/i;
@@ -69,11 +70,18 @@ function routeForHtmlFile(file, outputRoot) {
 	return `/${relative}`;
 }
 
-async function isRegularFile(filePath) {
+async function isRegularFile(filePath, statCache) {
+	const resolvedPath = path.resolve(filePath);
+	if (statCache.has(resolvedPath)) {
+		return statCache.get(resolvedPath);
+	}
 	try {
-		const info = await stat(filePath);
-		return info.isFile();
+		const info = await stat(resolvedPath);
+		const isFile = info.isFile();
+		statCache.set(resolvedPath, isFile);
+		return isFile;
 	} catch {
+		statCache.set(resolvedPath, false);
 		return false;
 	}
 }
@@ -114,9 +122,9 @@ function outputCandidates(urlPath, outputRoot, { isResource }) {
 	};
 }
 
-async function resolveCandidateFile(candidates) {
+async function resolveCandidateFile(candidates, statCache) {
 	for (const candidate of candidates) {
-		if (await isRegularFile(candidate)) {
+		if (await isRegularFile(candidate, statCache)) {
 			return path.resolve(candidate);
 		}
 	}
@@ -151,30 +159,77 @@ function decodeFragment(rawFragment) {
 	}
 }
 
-async function resolveTargetPage(startFile, outputRoot, redirectMap) {
-	let current = startFile;
-	const visited = new Set();
-	while (redirectMap.has(current) && !visited.has(current)) {
-		visited.add(current);
-		const targetUrl = redirectMap.get(current);
-		const local = parseLocalUrl(targetUrl, current, outputRoot);
-		if (!local || local.error || local.isFragmentOnly) return null;
-		const candidatesResult = outputCandidates(
-			local.parsed.pathname,
-			outputRoot,
-			{ isResource: false },
-		);
-		if (candidatesResult.error) return null;
-		const nextFile = await resolveCandidateFile(candidatesResult.candidates);
-		if (!nextFile) return null;
-		current = nextFile;
-	}
-	return current;
+function toRelativePosixPath(file, outputRoot) {
+	return path.relative(outputRoot, file).split(path.sep).join("/");
 }
 
-export async function checkBuiltSiteInvariants(
-	outputRoot = defaultOutputRoot,
-) {
+function formatRedirectCycle(cycleFiles, outputRoot) {
+	const relativeFiles = cycleFiles.map((file) =>
+		toRelativePosixPath(file, outputRoot),
+	);
+	if (relativeFiles.length <= MAX_CYCLE_PREVIEW_NODES) {
+		return [...relativeFiles, relativeFiles[0]].join(" -> ");
+	}
+	const preview = relativeFiles.slice(0, MAX_CYCLE_PREVIEW_NODES).join(" -> ");
+	return `${preview} -> ... (${relativeFiles.length} redirects) -> ${relativeFiles[0]}`;
+}
+
+function resolveRedirectChains(redirects, redirectEdges, outputRoot, errors) {
+	const resolvedRedirects = new Map();
+
+	for (const redirect of redirects) {
+		if (resolvedRedirects.has(redirect.file)) continue;
+
+		const pathNodes = [];
+		const pathIndex = new Map();
+		let current = redirect.file;
+		let outcome;
+
+		while (true) {
+			if (resolvedRedirects.has(current)) {
+				outcome = resolvedRedirects.get(current);
+				break;
+			}
+			if (pathIndex.has(current)) {
+				const cycleFiles = pathNodes.slice(pathIndex.get(current));
+				const firstRelative = toRelativePosixPath(cycleFiles[0], outputRoot);
+				errors.push(
+					`${firstRelative}: redirect cycle detected: ${formatRedirectCycle(cycleFiles, outputRoot)}`,
+				);
+				outcome = { kind: "cycle" };
+				break;
+			}
+
+			const edge = redirectEdges.get(current);
+			if (!edge) {
+				outcome = { kind: "endpoint", file: current };
+				break;
+			}
+
+			pathIndex.set(current, pathNodes.length);
+			pathNodes.push(current);
+
+			if (edge.kind === "external") {
+				outcome = { kind: "external" };
+				break;
+			}
+			if (edge.kind === "invalid") {
+				outcome = { kind: "invalid" };
+				break;
+			}
+
+			current = edge.targetFile;
+		}
+
+		for (const node of pathNodes) {
+			resolvedRedirects.set(node, outcome);
+		}
+	}
+
+	return resolvedRedirects;
+}
+
+export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 	const resolvedOutputRoot = path.resolve(outputRoot);
 	const htmlFiles = await findHtmlFiles(resolvedOutputRoot);
 	let pageCount = 0;
@@ -186,15 +241,12 @@ export async function checkBuiltSiteInvariants(
 	const pageIdsByFile = new Map();
 	const pages = [];
 	const redirects = [];
-	const redirectMap = new Map();
+	const statCache = new Map();
 
 	// Pass 1: parse all HTML documents, check page-local structural invariants, and index element IDs.
 	for (const file of htmlFiles) {
 		const resolvedFile = path.resolve(file);
-		const relativeFile = path
-			.relative(resolvedOutputRoot, resolvedFile)
-			.split(path.sep)
-			.join("/");
+		const relativeFile = toRelativePosixPath(resolvedFile, resolvedOutputRoot);
 		const html = await readFile(resolvedFile, "utf8");
 		const document = parse(html, { sourceCodeLocationInfo: true });
 
@@ -205,7 +257,6 @@ export async function checkBuiltSiteInvariants(
 				continue;
 			}
 			redirects.push({ file: resolvedFile, relativeFile, targetUrl });
-			redirectMap.set(resolvedFile, targetUrl);
 			redirectCount += 1;
 			continue;
 		}
@@ -242,8 +293,7 @@ export async function checkBuiltSiteInvariants(
 						references.push({
 							rawValue: attr.value,
 							isResource: false,
-							checkFragment:
-								node.tagName === "a" || node.tagName === "area",
+							checkFragment: node.tagName === "a" || node.tagName === "area",
 						});
 					}
 				} else if (attr.name === "src" || attr.name === "poster") {
@@ -283,18 +333,24 @@ export async function checkBuiltSiteInvariants(
 		});
 	}
 
-	// Pass 2: validate redirects, local file/resource references, cross-page & same-page HTML anchors, and TOC fragments.
+	// Pass 2: validate redirects (including chain termination and cycle detection),
+	// local file/resource references, cross-page & same-page HTML anchors, and TOC fragments.
+	const redirectEdges = new Map();
 	for (const redirect of redirects) {
 		const local = parseLocalUrl(
 			redirect.targetUrl,
 			redirect.file,
 			resolvedOutputRoot,
 		);
-		if (!local) continue;
+		if (!local) {
+			redirectEdges.set(redirect.file, { kind: "external" });
+			continue;
+		}
 		if (local.error) {
 			errors.push(
 				`${redirect.relativeFile}: invalid redirect target: ${local.error}`,
 			);
+			redirectEdges.set(redirect.file, { kind: "invalid" });
 			continue;
 		}
 		const candidatesResult = outputCandidates(
@@ -306,37 +362,55 @@ export async function checkBuiltSiteInvariants(
 			errors.push(
 				`${redirect.relativeFile}: invalid redirect target: ${candidatesResult.error}`,
 			);
+			redirectEdges.set(redirect.file, { kind: "invalid" });
 			continue;
 		}
 		const resolvedTarget = await resolveCandidateFile(
 			candidatesResult.candidates,
+			statCache,
 		);
 		if (!resolvedTarget) {
 			errors.push(
 				`${redirect.relativeFile}: redirect target does not exist: ${redirect.targetUrl}`,
 			);
+			redirectEdges.set(redirect.file, { kind: "invalid" });
 			continue;
 		}
-		if (local.parsed.hash.length > 1) {
-			const decoded = decodeFragment(local.parsed.hash.slice(1));
-			if (decoded.error) {
+		redirectEdges.set(redirect.file, {
+			kind: "local",
+			targetFile: resolvedTarget,
+			hash: local.parsed.hash,
+		});
+	}
+
+	resolveRedirectChains(redirects, redirectEdges, resolvedOutputRoot, errors);
+
+	for (const redirect of redirects) {
+		const edge = redirectEdges.get(redirect.file);
+		// A meta refresh navigates fresh, so only a final hop directly targeting a
+		// non-redirect local target carries an effective fragment onto that target.
+		if (
+			!edge ||
+			edge.kind !== "local" ||
+			edge.hash.length <= 1 ||
+			redirectEdges.has(edge.targetFile)
+		) {
+			continue;
+		}
+
+		const decoded = decodeFragment(edge.hash.slice(1));
+		if (decoded.error) {
+			errors.push(
+				`${redirect.relativeFile}: malformed redirect target fragment: ${redirect.targetUrl}`,
+			);
+			continue;
+		}
+		if (decoded.value.toLowerCase() !== "top") {
+			const targetIds = pageIdsByFile.get(edge.targetFile);
+			if (targetIds && !targetIds.has(decoded.value)) {
 				errors.push(
-					`${redirect.relativeFile}: malformed redirect target fragment: ${redirect.targetUrl}`,
+					`${redirect.relativeFile}: redirect target fragment does not exist: ${redirect.targetUrl}`,
 				);
-				continue;
-			}
-			if (decoded.value.toLowerCase() !== "top") {
-				const finalTarget = await resolveTargetPage(
-					resolvedTarget,
-					resolvedOutputRoot,
-					redirectMap,
-				);
-				const targetIds = finalTarget ? pageIdsByFile.get(finalTarget) : null;
-				if (targetIds && !targetIds.has(decoded.value)) {
-					errors.push(
-						`${redirect.relativeFile}: redirect target fragment does not exist: ${redirect.targetUrl}`,
-					);
-				}
 			}
 		}
 	}
@@ -387,6 +461,7 @@ export async function checkBuiltSiteInvariants(
 			localReferenceCount += 1;
 			const resolvedTarget = await resolveCandidateFile(
 				candidatesResult.candidates,
+				statCache,
 			);
 			if (!resolvedTarget) {
 				errors.push(
@@ -395,7 +470,11 @@ export async function checkBuiltSiteInvariants(
 				continue;
 			}
 
-			if (ref.checkFragment && local.parsed.hash.length > 1) {
+			if (
+				ref.checkFragment &&
+				local.parsed.hash.length > 1 &&
+				!redirectEdges.has(resolvedTarget)
+			) {
 				const decoded = decodeFragment(local.parsed.hash.slice(1));
 				if (decoded.error) {
 					errors.push(
@@ -404,12 +483,7 @@ export async function checkBuiltSiteInvariants(
 					continue;
 				}
 				if (decoded.value.toLowerCase() !== "top") {
-					const finalTarget = await resolveTargetPage(
-						resolvedTarget,
-						resolvedOutputRoot,
-						redirectMap,
-					);
-					const targetIds = finalTarget ? pageIdsByFile.get(finalTarget) : null;
+					const targetIds = pageIdsByFile.get(resolvedTarget);
 					if (targetIds && !targetIds.has(decoded.value)) {
 						errors.push(
 							`${page.relativeFile}: local reference fragment does not exist: ${ref.rawValue}`,

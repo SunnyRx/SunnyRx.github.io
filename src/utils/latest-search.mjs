@@ -1,19 +1,29 @@
+const DESKTOP_BREAKPOINT_QUERY = "(min-width: 1024px)";
+const BREAKPOINT_FOCUS_LOSS_TTL_MS = 200;
+
+function hasKeyword(keyword) {
+	return typeof keyword === "string" && keyword.trim().length > 0;
+}
+
 export function createLatestSearch() {
 	let requestGeneration = 0;
 
 	async function runLatestSearch(
 		keyword,
 		performSearch,
-		{ onResults, onError, onSearching },
+		{ onResults, onError, onSearching, clearBeforeSearch = true },
 	) {
 		const generation = ++requestGeneration;
 
-		if (!keyword) {
+		if (!hasKeyword(keyword)) {
 			onResults([]);
 			onSearching(false);
 			return;
 		}
 
+		if (clearBeforeSearch) {
+			onResults([]);
+		}
 		onSearching(true);
 		try {
 			const results = await performSearch(keyword);
@@ -64,15 +74,30 @@ export function createSearchSession({
 	let keywordDesktop = "";
 	let keywordMobile = "";
 	let pendingInitSource = null;
+	let displayedSource = null;
+	let displayedQuery = "";
 
 	let panelEl = null;
 	let searchBarEl = null;
 	let searchSwitchEl = null;
 	let panelWasClosed = true;
 	let updatingPanelInternally = false;
+	let suppressNextDesktopFocus = false;
 
 	const isPanelClosed = () =>
 		Boolean(panelEl?.classList.contains("float-panel-closed"));
+
+	const syncPanelInert = (closed) => {
+		if (!panelEl) return;
+		if ("inert" in panelEl) {
+			panelEl.inert = closed;
+		}
+		if (closed) {
+			panelEl.setAttribute?.("inert", "");
+		} else {
+			panelEl.removeAttribute?.("inert");
+		}
+	};
 
 	const setPanelClosed = (closed) => {
 		if (destroyed || !panelEl) return;
@@ -83,9 +108,18 @@ export function createSearchSession({
 			} else {
 				panelEl.classList.remove("float-panel-closed");
 			}
+			syncPanelInert(closed);
 			panelWasClosed = closed;
 		} finally {
 			updatingPanelInternally = false;
+		}
+	};
+
+	const clearDisplayedResults = () => {
+		displayedSource = null;
+		displayedQuery = "";
+		if (!destroyed) {
+			onResults([]);
 		}
 	};
 
@@ -94,6 +128,7 @@ export function createSearchSession({
 		runLatestSearch.cancel((searching) => {
 			if (!destroyed) onSearching(searching);
 		});
+		clearDisplayedResults();
 		if (closePanel) {
 			setPanelClosed(true);
 		}
@@ -102,31 +137,52 @@ export function createSearchSession({
 	const search = async (keyword, isDesktop) => {
 		if (destroyed) return;
 
-		if (keyword && !initialized) {
+		if (hasKeyword(keyword) && !initialized) {
 			return;
 		}
 
+		const source = isDesktop ? "desktop" : "mobile";
+		const preserveDisplayedResults =
+			hasKeyword(keyword) &&
+			!isPanelClosed() &&
+			displayedSource === source &&
+			displayedQuery === keyword;
+		let searchSettled = !hasKeyword(keyword);
 		await runLatestSearch(
 			keyword,
 			async (searchKeyword) => {
 				const pagefind = getPagefind();
-				if (isProd && pagefindLoaded && pagefind) {
-					const response = await pagefind.search(searchKeyword);
-					return Promise.all(response.results.map((item) => item.data()));
-				}
-				if (isDev) {
-					return devResults;
-				}
+				try {
+					if (isProd && pagefindLoaded && pagefind) {
+						const response = await pagefind.search(searchKeyword);
+						return await Promise.all(
+							response.results.map((item) => item.data()),
+						);
+					}
+					if (isDev) {
+						return devResults;
+					}
 
-				onError("Pagefind is not available in production environment.");
-				return [];
+					onError("Pagefind is not available in production environment.");
+					return [];
+				} finally {
+					searchSettled = true;
+				}
 			},
 			{
+				clearBeforeSearch: !preserveDisplayedResults,
 				onResults: (searchResults) => {
 					if (destroyed) return;
 					if (!isDesktop && isPanelClosed()) return;
+					if (searchResults.length > 0) {
+						displayedSource = source;
+						displayedQuery = keyword;
+					} else {
+						displayedSource = null;
+						displayedQuery = "";
+					}
 					onResults(searchResults);
-					if (isDesktop) {
+					if (isDesktop && searchSettled) {
 						setPanelClosed(searchResults.length === 0);
 					}
 				},
@@ -151,7 +207,7 @@ export function createSearchSession({
 		} else {
 			keywordMobile = keyword;
 		}
-		if (!keyword) {
+		if (!hasKeyword(keyword)) {
 			pendingInitSource = null;
 		} else if (isAwaitingPagefind()) {
 			pendingInitSource = isDesktop ? "desktop" : "mobile";
@@ -160,8 +216,10 @@ export function createSearchSession({
 	};
 
 	const handleDesktopFocus = () => {
-		if (destroyed) return Promise.resolve();
-		if (keywordDesktop && isAwaitingPagefind()) {
+		if (destroyed || suppressNextDesktopFocus) return Promise.resolve();
+		if (!hasKeyword(keywordDesktop)) {
+			pendingInitSource = null;
+		} else if (isAwaitingPagefind()) {
 			pendingInitSource = "desktop";
 		}
 		return search(keywordDesktop, true);
@@ -171,11 +229,11 @@ export function createSearchSession({
 		if (destroyed || !panelEl) return;
 		const willBeClosed = !isPanelClosed();
 		setPanelClosed(willBeClosed);
+		cancelActiveSearch();
 		if (willBeClosed) {
-			cancelActiveSearch();
 			return;
 		}
-		if (keywordMobile) {
+		if (hasKeyword(keywordMobile)) {
 			if (isAwaitingPagefind()) {
 				pendingInitSource = "mobile";
 			}
@@ -205,9 +263,13 @@ export function createSearchSession({
 
 		const sourceToRun = pendingInitSource;
 		pendingInitSource = null;
-		if (sourceToRun === "desktop" && keywordDesktop) {
+		if (sourceToRun === "desktop" && hasKeyword(keywordDesktop)) {
 			void search(keywordDesktop, true);
-		} else if (sourceToRun === "mobile" && keywordMobile && !isPanelClosed()) {
+		} else if (
+			sourceToRun === "mobile" &&
+			hasKeyword(keywordMobile) &&
+			!isPanelClosed()
+		) {
 			void search(keywordMobile, false);
 		}
 	};
@@ -222,24 +284,88 @@ export function createSearchSession({
 			: undefined,
 		setTimeoutFn = setTimeout,
 		clearTimeoutFn = clearTimeout,
+		matchMediaFn,
 	}) => {
 		destroyed = false;
 		panelEl = panel ?? null;
 		searchBarEl = searchBar ?? null;
 		searchSwitchEl = searchSwitch ?? null;
 		panelWasClosed = isPanelClosed();
+		syncPanelInert(panelWasClosed);
+
+		const isSearchTarget = (target) =>
+			containsTarget(panelEl, target) ||
+			containsTarget(searchBarEl, target) ||
+			containsTarget(searchSwitchEl, target);
+
+		const isUnfocusedOrBody = (activeElement) =>
+			!activeElement ||
+			activeElement === doc?.body ||
+			activeElement === doc?.documentElement;
+
+		let mediaQueryList = null;
+		let unsubscribeViewportChange = null;
+		let isDesktopViewport = null;
+		let pendingBreakpointFocusTarget = null;
+		let pendingBreakpointFocusTimer = null;
+		let externalPointerActive = false;
+
+		const clearPendingBreakpointFocusLoss = () => {
+			pendingBreakpointFocusTarget = null;
+			if (pendingBreakpointFocusTimer !== null) {
+				clearTimeoutFn(pendingBreakpointFocusTimer);
+				pendingBreakpointFocusTimer = null;
+			}
+		};
+
+		const handleDocumentPointerDown = (event) => {
+			if (destroyed) return;
+			if (isSearchTarget(event?.target)) {
+				externalPointerActive = false;
+				return;
+			}
+			externalPointerActive = true;
+			clearPendingBreakpointFocusLoss();
+		};
+
+		const handleDocumentPointerEnd = () => {
+			externalPointerActive = false;
+		};
 
 		const handleDocumentClick = (event) => {
 			if (destroyed) return;
-			const target = event?.target;
-			if (
-				containsTarget(panelEl, target) ||
-				containsTarget(searchBarEl, target) ||
-				containsTarget(searchSwitchEl, target)
-			) {
+			externalPointerActive = false;
+			if (isSearchTarget(event?.target)) {
 				return;
 			}
+			clearPendingBreakpointFocusLoss();
 			cancelActiveSearch({ closePanel: true });
+		};
+
+		const handleDocumentFocusOut = (event) => {
+			if (destroyed || !mediaQueryList) return;
+			if (externalPointerActive || event?.relatedTarget != null) {
+				clearPendingBreakpointFocusLoss();
+				return;
+			}
+			if (!isSearchTarget(event?.target)) return;
+			const currentMatches = Boolean(mediaQueryList.matches);
+			if (currentMatches === isDesktopViewport) {
+				clearPendingBreakpointFocusLoss();
+				return;
+			}
+			clearPendingBreakpointFocusLoss();
+			pendingBreakpointFocusTarget = currentMatches;
+			pendingBreakpointFocusTimer = setTimeoutFn(() => {
+				pendingBreakpointFocusTimer = null;
+				pendingBreakpointFocusTarget = null;
+			}, BREAKPOINT_FOCUS_LOSS_TTL_MS);
+		};
+
+		const handleDocumentFocusIn = () => {
+			if (destroyed) return;
+			externalPointerActive = false;
+			clearPendingBreakpointFocusLoss();
 		};
 
 		const handlePagefindReady = () => {
@@ -254,7 +380,73 @@ export function createSearchSession({
 			initializeSearch(false);
 		};
 
+		doc?.addEventListener("pointerdown", handleDocumentPointerDown);
+		doc?.addEventListener("pointerup", handleDocumentPointerEnd);
+		doc?.addEventListener("pointercancel", handleDocumentPointerEnd);
 		doc?.addEventListener("click", handleDocumentClick);
+		doc?.addEventListener("focusout", handleDocumentFocusOut);
+		doc?.addEventListener("focusin", handleDocumentFocusIn);
+
+		const resolvedMatchMedia =
+			typeof matchMediaFn === "function"
+				? matchMediaFn
+				: typeof doc?.defaultView?.matchMedia === "function"
+					? doc.defaultView.matchMedia.bind(doc.defaultView)
+					: typeof globalThis !== "undefined" &&
+							typeof globalThis.matchMedia === "function"
+						? globalThis.matchMedia.bind(globalThis)
+						: null;
+
+		const handleViewportChange = (event) => {
+			if (destroyed || !mediaQueryList) return;
+			const nextIsDesktop = Boolean(
+				typeof event?.matches === "boolean"
+					? event.matches
+					: mediaQueryList.matches,
+			);
+			if (nextIsDesktop === isDesktopViewport) return;
+			isDesktopViewport = nextIsDesktop;
+			const pendingTarget = pendingBreakpointFocusTarget;
+			clearPendingBreakpointFocusLoss();
+			const activeElement = doc?.activeElement ?? null;
+			const focusWasInSearch =
+				isSearchTarget(activeElement) ||
+				(pendingTarget === nextIsDesktop && isUnfocusedOrBody(activeElement));
+			cancelActiveSearch({ closePanel: true });
+			if (externalPointerActive || !focusWasInSearch) return;
+			if (nextIsDesktop) {
+				const desktopInput = searchBarEl?.querySelector?.("input");
+				if (typeof desktopInput?.focus === "function") {
+					suppressNextDesktopFocus = true;
+					try {
+						desktopInput.focus();
+					} finally {
+						suppressNextDesktopFocus = false;
+					}
+				}
+			} else if (typeof searchSwitchEl?.focus === "function") {
+				searchSwitchEl.focus();
+			}
+		};
+
+		if (resolvedMatchMedia) {
+			mediaQueryList = resolvedMatchMedia(DESKTOP_BREAKPOINT_QUERY) ?? null;
+			if (mediaQueryList) {
+				const mql = mediaQueryList;
+				isDesktopViewport = Boolean(mql.matches);
+				if (typeof mql.addEventListener === "function") {
+					mql.addEventListener("change", handleViewportChange);
+					unsubscribeViewportChange = () => {
+						mql.removeEventListener?.("change", handleViewportChange);
+					};
+				} else if (typeof mql.addListener === "function") {
+					mql.addListener(handleViewportChange);
+					unsubscribeViewportChange = () => {
+						mql.removeListener?.(handleViewportChange);
+					};
+				}
+			}
+		}
 
 		let panelObserver = null;
 		if (panelEl && typeof MutationObserverCtor === "function") {
@@ -264,6 +456,7 @@ export function createSearchSession({
 				if (!panelWasClosed && closedNow) {
 					cancelActiveSearch();
 				}
+				syncPanelInert(closedNow);
 				panelWasClosed = closedNow;
 			});
 			panelObserver.observe(panelEl, {
@@ -290,9 +483,21 @@ export function createSearchSession({
 		return () => {
 			destroyed = true;
 			cancelActiveSearch();
+			externalPointerActive = false;
+			clearPendingBreakpointFocusLoss();
+			doc?.removeEventListener("pointerdown", handleDocumentPointerDown);
+			doc?.removeEventListener("pointerup", handleDocumentPointerEnd);
+			doc?.removeEventListener("pointercancel", handleDocumentPointerEnd);
 			doc?.removeEventListener("click", handleDocumentClick);
+			doc?.removeEventListener("focusout", handleDocumentFocusOut);
+			doc?.removeEventListener("focusin", handleDocumentFocusIn);
 			doc?.removeEventListener("pagefindready", handlePagefindReady);
 			doc?.removeEventListener("pagefindloaderror", handlePagefindLoadError);
+			if (unsubscribeViewportChange) {
+				unsubscribeViewportChange();
+				unsubscribeViewportChange = null;
+			}
+			mediaQueryList = null;
 			if (fallbackTimer !== null) {
 				clearTimeoutFn(fallbackTimer);
 				fallbackTimer = null;

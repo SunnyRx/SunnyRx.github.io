@@ -102,7 +102,7 @@ onMount(() =>
 </button>
 
 <!-- search panel -->
-<div id="search-panel" bind:this={panelEl} class="float-panel float-panel-closed search-panel absolute md:w-[30rem]
+<div id="search-panel" bind:this={panelEl} inert class="float-panel float-panel-closed search-panel absolute md:w-[30rem]
 top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
 
     <!-- search bar inside panel for phone/tablet -->

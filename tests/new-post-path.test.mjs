@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -70,5 +70,56 @@ test("rejects traversal paths before creating anything outside posts", async () 
 				`unexpected file created at ${target}`,
 			);
 		}
+	});
+});
+
+test("generated relative paths that escape posts are rejected", async () => {
+	await createTempProject(async (root) => {
+		const postsDirectory = path.join(root, "src/content/posts");
+		for (let prefixDepth = 0; prefixDepth <= 3; prefixDepth += 1) {
+			const prefix = Array.from(
+				{ length: prefixDepth },
+				(_, index) => `nested-${index}`,
+			);
+			for (let extraParents = 1; extraParents <= 3; extraParents += 1) {
+				const filename = [
+					...prefix,
+					...Array(prefixDepth + extraParents).fill(".."),
+					`outside-${prefixDepth}-${extraParents}.md`,
+				].join("/");
+				const target = path.resolve(postsDirectory, filename);
+				const relativeTarget = path.relative(postsDirectory, target);
+				assert.ok(
+					relativeTarget === ".." || relativeTarget.startsWith(`..${path.sep}`),
+					`expected generated target to escape posts: ${filename}`,
+				);
+				const result = runNewPost(root, filename);
+				assert.notEqual(result.status, 0, `expected rejection for ${filename}`);
+				assert.equal(existsSync(target), false);
+			}
+		}
+	});
+});
+
+test("rejects a posts symlink that would redirect a write outside the posts directory", async () => {
+	await createTempProject(async (root) => {
+		const postsDirectory = path.join(root, "src/content/posts");
+		await symlink(root, path.join(postsDirectory, "escape"), "dir");
+		const outsideTarget = path.join(root, "escaped-through-symlink.md");
+		const result = runNewPost(root, "escape/escaped-through-symlink.md");
+
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /must resolve inside the posts directory/);
+		assert.equal(existsSync(outsideTarget), false);
+
+		const danglingTarget = path.join(root, "dangling-target.md");
+		await symlink(
+			danglingTarget,
+			path.join(postsDirectory, "dangling.md"),
+			"file",
+		);
+		const danglingResult = runNewPost(root, "dangling.md");
+		assert.notEqual(danglingResult.status, 0);
+		assert.equal(existsSync(danglingTarget), false);
 	});
 });

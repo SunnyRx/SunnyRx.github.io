@@ -17,7 +17,7 @@ export function GithubCardComponent(properties, children) {
 
 	const repoMatch =
 		typeof properties.repo === "string"
-			? /^([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\/([A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9_-])?)$/.exec(
+			? /^([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)\/((?!\.{1,2}$)[A-Za-z0-9._-]{0,99}[A-Za-z0-9_-])$/.exec(
 					properties.repo,
 				)
 			: null;

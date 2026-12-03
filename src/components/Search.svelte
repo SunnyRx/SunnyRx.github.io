@@ -1,10 +1,12 @@
 <script lang="ts">
-export let lang: string = "";
-import I18nKey from "@i18n/i18nKey";
-import { i18n } from "@i18n/translation";
+export let lang = "";
+
 import AriaKey from "@i18n/ariaKey";
 import { ariaI18n } from "@i18n/ariaTranslation";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
+import { createLatestSearch } from "@utils/latest-search.mjs";
 import { url } from "@utils/url-utils.ts";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
@@ -34,6 +36,8 @@ const fakeResult: SearchResult[] = [
 	},
 ];
 
+const runLatestSearch = createLatestSearch<SearchResult>();
+
 // Pagefind excerpts are HTML pulled from indexed page content. Keep only the
 // <mark> highlight it emits (attributes stripped) and drop every other tag,
 // so the {@html} below cannot be used for XSS. Doing this with a parser
@@ -60,42 +64,35 @@ const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
 };
 
 const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (!keyword) {
-		setPanelVisibility(false, isDesktop);
-		result = [];
+	if (keyword && !initialized) {
 		return;
 	}
 
-	if (!initialized) {
-		return;
-	}
+	await runLatestSearch(
+		keyword,
+		async (searchKeyword) => {
+			if (import.meta.env.PROD && pagefindLoaded && window.pagefind) {
+				const response = await window.pagefind.search(searchKeyword);
+				return Promise.all(response.results.map((item) => item.data()));
+			}
+			if (import.meta.env.DEV) {
+				return fakeResult;
+			}
 
-	isSearching = true;
-
-	try {
-		let searchResults: SearchResult[] = [];
-
-		if (import.meta.env.PROD && pagefindLoaded && window.pagefind) {
-			const response = await window.pagefind.search(keyword);
-			searchResults = await Promise.all(
-				response.results.map((item) => item.data()),
-			);
-		} else if (import.meta.env.DEV) {
-			searchResults = fakeResult;
-		} else {
-			searchResults = [];
 			console.error("Pagefind is not available in production environment.");
-		}
-
-		result = searchResults;
-		setPanelVisibility(result.length > 0, isDesktop);
-	} catch (error) {
-		console.error("Search error:", error);
-		result = [];
-		setPanelVisibility(false, isDesktop);
-	} finally {
-		isSearching = false;
-	}
+			return [];
+		},
+		{
+			onResults: (searchResults) => {
+				result = searchResults;
+				setPanelVisibility(result.length > 0, isDesktop);
+			},
+			onError: (error) => console.error("Search error:", error),
+			onSearching: (searching) => {
+				isSearching = searching;
+			},
+		},
+	);
 };
 
 onMount(() => {

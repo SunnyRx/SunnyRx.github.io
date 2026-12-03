@@ -35,8 +35,11 @@ jobs:
       - name: Test service worker retirement
         run: node --test tests/retire-service-worker.test.mjs
 
-      - name: Type check
+      - name: Astro check
         run: pnpm check
+
+      - name: TypeScript declaration check
+        run: pnpm type-check
 
       - name: Build site and Pagefind index
         run: pnpm build

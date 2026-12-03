@@ -89,6 +89,10 @@ test("generated owner and repository boundaries preserve only safe paths", () =>
 		assertValidRepo("owner", `r${"x".repeat(length - 1)}`);
 	}
 	assertValidRepo("a".repeat(39), "repo_");
+	assertValidRepo("github", ".github");
+	assertValidRepo("owner", "_site");
+	assertValidRepo("owner", "-test");
+	assertValidRepo("owner", ".dotfiles");
 	assertValidRepo("owner", "repo-");
 	assertValidRepo("A9-z", "R9.e_p-o");
 

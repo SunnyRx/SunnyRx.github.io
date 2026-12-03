@@ -32,8 +32,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Type check
+      - name: Astro check
         run: pnpm check
+
+      - name: TypeScript declaration check
+        run: pnpm type-check
 
       - name: Build site and Pagefind index
         run: pnpm build

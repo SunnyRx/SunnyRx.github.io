@@ -100,12 +100,10 @@ onMount(() => {
 		initialized = true;
 		pagefindLoaded =
 			typeof window !== "undefined" &&
-			!!window.pagefind &&
-			typeof window.pagefind.search === "function";
-		console.log("Pagefind status on init:", pagefindLoaded);
-		if (keywordDesktop) search(keywordDesktop, true);
-		if (keywordMobile) search(keywordMobile, false);
-	};
+				!!window.pagefind &&
+				typeof window.pagefind.search === "function";
+			console.log("Pagefind status on init:", pagefindLoaded);
+		};
 
 	if (import.meta.env.DEV) {
 		console.log(
@@ -134,16 +132,16 @@ onMount(() => {
 	}
 });
 
-$: if (initialized && keywordDesktop) {
-	(async () => {
-		await search(keywordDesktop, true);
-	})();
+$: if (initialized) {
+		(async () => {
+			await search(keywordDesktop, true);
+		})();
 }
 
-$: if (initialized && keywordMobile) {
-	(async () => {
-		await search(keywordMobile, false);
-	})();
+$: if (initialized) {
+		(async () => {
+			await search(keywordMobile, false);
+		})();
 }
 </script>
 

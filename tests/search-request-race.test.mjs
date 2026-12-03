@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { parse } from "svelte/compiler";
 import { createLatestSearch } from "../src/utils/latest-search.mjs";
+
+const searchComponent = await readFile(
+	new URL("../src/components/Search.svelte", import.meta.url),
+	"utf8",
+);
 
 function deferred() {
 	let resolve;
@@ -94,4 +101,42 @@ test("an older rejected request cannot clear a newer result", async () => {
 	assert.equal(state.panelOpen, true);
 	assert.equal(state.error, null);
 	assert.equal(state.isSearching, false);
+});
+
+test("desktop and mobile inputs dispatch empty terms after initialization", () => {
+	const ast = parse(searchComponent, { filename: "Search.svelte" });
+	const reactiveStatements = ast.instance.content.body.filter(
+		(statement) =>
+			statement.type === "LabeledStatement" && statement.label.name === "$",
+	);
+	const hasSearchCall = (node, keyword, isDesktop) => {
+		if (!node || typeof node !== "object") return false;
+		if (
+			node.type === "CallExpression" &&
+			node.callee?.type === "Identifier" &&
+			node.callee.name === "search" &&
+			node.arguments[0]?.name === keyword &&
+			node.arguments[1]?.value === isDesktop
+		) {
+			return true;
+		}
+		return Object.values(node).some((value) =>
+			Array.isArray(value)
+				? value.some((child) => hasSearchCall(child, keyword, isDesktop))
+				: hasSearchCall(value, keyword, isDesktop),
+		);
+	};
+
+	for (const [keyword, isDesktop] of [
+		["keywordDesktop", true],
+		["keywordMobile", false],
+	]) {
+		const reactive = reactiveStatements.find((statement) =>
+			hasSearchCall(statement.body, keyword, isDesktop),
+		);
+		assert.ok(reactive, `expected ${keyword} to invoke search`);
+		assert.equal(reactive.body.type, "IfStatement");
+		assert.equal(reactive.body.test.type, "Identifier");
+		assert.equal(reactive.body.test.name, "initialized");
+	}
 });

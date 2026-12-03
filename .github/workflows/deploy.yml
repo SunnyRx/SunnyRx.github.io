@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test service worker retirement
+        run: node --test tests/retire-service-worker.test.mjs
+
       - name: Astro check
         run: pnpm check
 

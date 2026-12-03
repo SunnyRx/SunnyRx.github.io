@@ -35,7 +35,7 @@ jobs:
       - name: Run tests
         run: pnpm test
 
-      - name: Type check
+      - name: Astro check
         run: pnpm check
 
       - name: TypeScript declaration check

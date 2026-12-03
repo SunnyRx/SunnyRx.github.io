@@ -6,7 +6,7 @@ import { ariaI18n } from "@i18n/ariaTranslation";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
-import { createLatestSearch } from "@utils/latest-search.mjs";
+import { createSearchSession } from "@utils/latest-search.mjs";
 import { url } from "@utils/url-utils.ts";
 import { onMount } from "svelte";
 import type { SearchResult } from "@/global";
@@ -15,8 +15,9 @@ let keywordDesktop = "";
 let keywordMobile = "";
 let result: SearchResult[] = [];
 let isSearching = false;
-let pagefindLoaded = false;
-let initialized = false;
+let searchBarEl: HTMLDivElement | null = null;
+let searchSwitchEl: HTMLButtonElement | null = null;
+let panelEl: HTMLDivElement | null = null;
 
 const fakeResult: SearchResult[] = [
 	{
@@ -36,8 +37,6 @@ const fakeResult: SearchResult[] = [
 	},
 ];
 
-const runLatestSearch = createLatestSearch<SearchResult>();
-
 // Pagefind excerpts are HTML pulled from indexed page content. Keep only the
 // <mark> highlight it emits (attributes stripped) and drop every other tag,
 // so the {@html} below cannot be used for XSS. Doing this with a parser
@@ -47,124 +46,63 @@ const sanitizeExcerpt = (excerpt: string): string =>
 		.replace(/<(?!\/?mark\b)[^>]*>/gi, "")
 		.replace(/<mark\b[^>]*>/gi, "<mark>");
 
-const togglePanel = () => {
-	const panel = document.getElementById("search-panel");
-	panel?.classList.toggle("float-panel-closed");
-};
-
-const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
-	const panel = document.getElementById("search-panel");
-	if (!panel || !isDesktop) return;
-
-	if (show) {
-		panel.classList.remove("float-panel-closed");
-	} else {
-		panel.classList.add("float-panel-closed");
-	}
-};
-
-const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (keyword && !initialized) {
-		return;
-	}
-
-	await runLatestSearch(
-		keyword,
-		async (searchKeyword) => {
-			if (import.meta.env.PROD && pagefindLoaded && window.pagefind) {
-				const response = await window.pagefind.search(searchKeyword);
-				return Promise.all(response.results.map((item) => item.data()));
-			}
-			if (import.meta.env.DEV) {
-				return fakeResult;
-			}
-
-			console.error("Pagefind is not available in production environment.");
-			return [];
-		},
-		{
-			onResults: (searchResults) => {
-				result = searchResults;
-				setPanelVisibility(result.length > 0, isDesktop);
-			},
-			onError: (error) => console.error("Search error:", error),
-			onSearching: (searching) => {
-				isSearching = searching;
-			},
-		},
-	);
-};
-
-onMount(() => {
-	const initializeSearch = () => {
-		initialized = true;
-		pagefindLoaded =
-			typeof window !== "undefined" &&
-				!!window.pagefind &&
-				typeof window.pagefind.search === "function";
-			console.log("Pagefind status on init:", pagefindLoaded);
-		};
-
-	if (import.meta.env.DEV) {
-		console.log(
-			"Pagefind is not available in development mode. Using mock data.",
-		);
-		initializeSearch();
-	} else {
-		document.addEventListener("pagefindready", () => {
-			console.log("Pagefind ready event received.");
-			initializeSearch();
-		});
-		document.addEventListener("pagefindloaderror", () => {
-			console.warn(
-				"Pagefind load error event received. Search functionality will be limited.",
-			);
-			initializeSearch(); // Initialize with pagefindLoaded as false
-		});
-
-		// Fallback in case events are not caught or pagefind is already loaded by the time this script runs
-		setTimeout(() => {
-			if (!initialized) {
-				console.log("Fallback: Initializing search after timeout.");
-				initializeSearch();
-			}
-		}, 2000); // Adjust timeout as needed
-	}
+const session = createSearchSession<SearchResult>({
+	isProd: import.meta.env.PROD,
+	isDev: import.meta.env.DEV,
+	devResults: fakeResult,
+	getPagefind: () =>
+		typeof window !== "undefined" ? window.pagefind : undefined,
+	onResults: (searchResults) => {
+		result = searchResults;
+	},
+	onSearching: (searching) => {
+		isSearching = searching;
+	},
+	onError: (error) => {
+		if (typeof error === "string") {
+			console.error(error);
+		} else {
+			console.error("Search error:", error);
+		}
+	},
 });
 
-$: if (initialized) {
-		(async () => {
-			await search(keywordDesktop, true);
-		})();
-}
+const togglePanel = () => {
+	session.togglePanel();
+};
 
-$: if (initialized) {
-		(async () => {
-			await search(keywordMobile, false);
-		})();
-}
+onMount(() =>
+	session.mount({
+		doc: document,
+		panel: panelEl,
+		searchBar: searchBarEl,
+		searchSwitch: searchSwitchEl,
+	}),
+);
 </script>
 
 <!-- search bar for desktop view -->
-<div id="search-bar" class="hidden lg:flex transition-all items-center h-11 mr-2 rounded-lg
+<div id="search-bar" bind:this={searchBarEl} class="hidden lg:flex transition-all items-center h-11 mr-2 rounded-lg
       bg-black/[0.04] hover:bg-black/[0.06] focus-within:bg-black/[0.06]
       dark:bg-white/5 dark:hover:bg-white/10 dark:focus-within:bg-white/10
 ">
     <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input placeholder="{i18n(I18nKey.search, lang)}" bind:value={keywordDesktop} on:focus={() => search(keywordDesktop, true)}
+    <input placeholder="{i18n(I18nKey.search, lang)}" bind:value={keywordDesktop}
+           on:input={(event) => session.handleInput(event.currentTarget.value, true)}
+           on:focus={() => session.handleDesktopFocus()}
            class="transition-all pl-10 text-sm bg-transparent outline-0
          h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
     >
 </div>
 
 <!-- toggle btn for phone/tablet view -->
-<button on:click={togglePanel} aria-label={ariaI18n(AriaKey.searchPanel, lang)} id="search-switch"
+<button on:click={togglePanel} bind:this={searchSwitchEl} aria-label={ariaI18n(AriaKey.searchPanel, lang)} id="search-switch"
         class="btn-plain scale-animation lg:!hidden rounded-lg w-11 h-11 active:scale-90">
     <Icon icon="material-symbols:search" class="text-[1.25rem]"></Icon>
 </button>
 
 <!-- search panel -->
-<div id="search-panel" class="float-panel float-panel-closed search-panel absolute md:w-[30rem]
+<div id="search-panel" bind:this={panelEl} class="float-panel float-panel-closed search-panel absolute md:w-[30rem]
 top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
 
     <!-- search bar inside panel for phone/tablet -->
@@ -174,6 +112,7 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2">
   ">
         <Icon icon="material-symbols:search" class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
         <input placeholder={i18n(I18nKey.search, lang)} bind:value={keywordMobile}
+               on:input={(event) => session.handleInput(event.currentTarget.value, false)}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
                focus:w-60 text-black/50 dark:text-white/50"
         >

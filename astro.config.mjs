@@ -20,6 +20,7 @@ import { legacyRedirects } from "./src/data/legacy-redirects.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
+import { rehypeFragmentDirectives } from "./src/plugins/rehype-fragment-directives.mjs";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
@@ -118,6 +119,7 @@ export default defineConfig({
 				parseDirectiveNode,
 			],
 			rehypePlugins: [
+				rehypeFragmentDirectives,
 				rehypeKatex,
 				rehypeSlug,
 				[

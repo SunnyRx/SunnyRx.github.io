@@ -1,63 +1,42 @@
-[Hux Blog](https://huangxuan.me)
-================================
+# Weekend
 
-> I never expect this becomes popular.
+个人博客，中文 / 日本語双语，线上地址：<https://sunnyrx.com>
 
-![](http://huangxuan.me/img/blog-desktop.jpg)
+主题基于 [Fuwari](https://github.com/saicaca/fuwari) 做了大量修改，已经不是模板原样。
 
+## 背景
 
-[User Manual 👉](_doc/Manual.md)
---------------------------------------------------
+这个博客从 2015 年 12 月写到现在，最早的一篇是 2015-12-20 的 Cocos2d-x 笔记。原来的 Jekyll / Hux 主题用了十年，之后想换成更现代的构建方式，但不想丢掉 Hux 那种简洁、以阅读为中心的版式——所以迁到 Astro 7 + Fuwari，再把界面收敛回接近 Hux 的克制风格。
 
-### Getting Started
+## 和上游的差异
 
-1. You will need [Ruby](https://www.ruby-lang.org/en/) and [Bundler](https://bundler.io/) to use [Jekyll](https://jekyllrb.com/). Following [Using Jekyll with Bundler](https://jekyllrb.com/tutorials/using-jekyll-with-bundler/) to fullfill the enviromental requirement.
+- **双语**：中文文章在 `src/content/posts/`，日语文章在 `src/content/posts/ja/`，通过 `translationKey` 互相关联；导航、界面文案、日期与阅读时长都按语言切换。
+- **主题**：卡片改成细描边、分类只显示纯数字、标签改成镂空描边、去掉标题前的强调竖条；首页正文不再压在头图上。
+- **旧地址迁移**：42 条 Jekyll 时期的 `/YYYY/MM/DD/...` 链接用静态跳转页承接，保留查询参数和章节锚点；关闭 JavaScript 时使用 meta refresh。跳转页带有 `noindex` 和指向新地址的 canonical。
+- **SEO**：每页自指 canonical、中日文 hreflang（含 `x-default`）、sitemap 只收内容页、robots 不屏蔽静态资源。
+- **部署**：GitHub Actions 构建并发布到 GitHub Pages。
+- **清理**：移除了上游自带的模板文档、issue 模板与 Vercel 配置。
 
-2. Installed dependencies in the `Gemfile`:
+## 本地开发
 
-```sh
-$ bundle install 
+```bash
+pnpm install
+pnpm dev      # 本地开发
+pnpm check    # 类型检查
+pnpm build    # 构建并生成 Pagefind 搜索索引
 ```
 
-3. Serve the website (`localhost:4000` by default):
+## 常用位置
 
-```sh
-$ bundle exec jekyll serve  # alternatively, npm start
-```
+| 路径 | 用途 |
+| --- | --- |
+| `src/config.ts` | 站点信息、导航、个人资料与社交链接 |
+| `src/content/posts/` | 中文文章 |
+| `src/content/posts/ja/` | 日语文章 |
+| `src/data/legacy-redirects.ts` | 旧地址到新地址的映射 |
+| `src/styles/` | 主题变量与全局样式 |
 
-### Development (Build From Source)
+## 许可
 
-To modify the theme, you will need [Grunt](https://gruntjs.com/). There are numbers of tasks you can find in the `Gruntfile.js`, includes minifing JavaScript, compiling `.less` to `.css`, adding banners to keep the Apache 2.0 license intact, watching for changes, etc. 
-
-Yes, they were inherited and are extremely old-fashioned. There is no modularization and transpilation, etc.
-
-Critical Jekyll-related code are located in `_include/` and `_layouts/`. Most of them are [Liquid](https://github.com/Shopify/liquid/wiki) templates.
-
-This theme uses the default code syntax highlighter of jekyll, [Rouge](http://rouge.jneen.net/), which is compatible with Pygments theme so just pick any pygments theme css (e.g. from [here](http://jwarby.github.io/jekyll-pygments-themes/languages/javascript.html) and replace the content of `highlight.less`.
-
-
-### Interesting to know more? Checkout the [full user manual](_doc/Manual.md)!
-
-
-Other Resources
----------------
-
-Ports
-- [**Hexo**](https://github.com/Kaijun/hexo-theme-huxblog) by @kaijun
-- [**React-SSR**](https://github.com/LucasIcarus/huxpro.github.io/tree/ssr) by @LucasIcarus
-
-[Starter/Boilerplate](https://github.com/huxpro/huxblog-boilerplate)
-- Out of date. Helps wanted for updating it on par with the main repo
-
-Translation
-- [🇨🇳  中文文档（有点过时）](https://github.com/Huxpro/huxpro.github.io/blob/master/_doc/README.zh.md)
-
-
-License
--------
-
-Apache License 2.0.
-Copyright (c) 2015-present Huxpro
-
-Hux Blog is derived from [Clean Blog Jekyll Theme (MIT License)](https://github.com/BlackrockDigital/startbootstrap-clean-blog-jekyll/)
-Copyright (c) 2013-2016 Blackrock Digital LLC.
+- 文章内容：CC BY-NC-ND 4.0
+- 主题代码：沿用 Fuwari 的 MIT 许可，见 `LICENSE`

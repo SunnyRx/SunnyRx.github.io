@@ -1,0 +1,23 @@
+---
+import ArchivePanel from "@components/ArchivePanel.svelte";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { getSortedPostsList } from "@utils/content-utils";
+import { getArchiveUrl } from "@utils/url-utils";
+
+const lang = Astro.locals.lang;
+const sortedPosts = await getSortedPostsList(lang);
+const site = Astro.site ?? Astro.url;
+const chineseArchive = new URL(getArchiveUrl(), site);
+const japaneseArchive = new URL(getArchiveUrl("ja"), site);
+---
+
+<MainGridLayout title={i18n(I18nKey.archive, lang)}>
+    <Fragment slot="head">
+        <link rel="alternate" hreflang="zh-Hans" href={chineseArchive} />
+        <link rel="alternate" hreflang="ja" href={japaneseArchive} />
+        <link rel="alternate" hreflang="x-default" href={chineseArchive} />
+    </Fragment>
+    <ArchivePanel sortedPosts={sortedPosts} lang={lang} client:load />
+</MainGridLayout>

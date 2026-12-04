@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const workflow = await readFile(
-	new URL("../.github/workflows/deploy.yml", import.meta.url),
-	"utf8",
-);
+const workflow = (
+	await readFile(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8")
+).replaceAll("\r\n", "\n");
 
 const buildJob = workflow.match(
 	/^ {2}build:\n([\s\S]*?)(?=^ {2}deploy:)/m,

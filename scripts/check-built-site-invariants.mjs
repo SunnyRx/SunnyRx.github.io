@@ -31,9 +31,9 @@ function getAttribute(node, name) {
 	return attr ? attr.value : null;
 }
 
-function hasExplicitHtmlStartTag(document) {
+function getExplicitHtmlElement(document) {
 	const htmlNode = document.childNodes?.find((node) => node.tagName === "html");
-	return Boolean(htmlNode?.sourceCodeLocation?.startTag);
+	return htmlNode?.sourceCodeLocation?.startTag ? htmlNode : null;
 }
 
 function walkElements(node, visitor, inToc = false) {
@@ -159,6 +159,11 @@ function decodeFragment(rawFragment) {
 	}
 }
 
+function getAnchorFragment(hash) {
+	// Fragment directives are handled by the browser. Only the prefix names an ID.
+	return hash.slice(1).split(":~:", 1)[0];
+}
+
 function toRelativePosixPath(file, outputRoot) {
 	return path.relative(outputRoot, file).split(path.sep).join("/");
 }
@@ -248,19 +253,27 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 		const resolvedFile = path.resolve(file);
 		const relativeFile = toRelativePosixPath(resolvedFile, resolvedOutputRoot);
 		const html = await readFile(resolvedFile, "utf8");
-		const document = parse(html, {
-			scriptingEnabled: false,
-			sourceCodeLocationInfo: true,
-		});
+		const document = parse(html, { sourceCodeLocationInfo: true });
+		const htmlElement = getExplicitHtmlElement(document);
+		const isLegacyRedirect =
+			htmlElement !== null &&
+			getAttribute(htmlElement, "data-legacy-redirect") !== null;
 
-		const targetUrl = extractRefreshRedirectTarget(document);
-		if (targetUrl) {
+		// Astro also emits minimal redirect stubs without an explicit <html> tag.
+		if (isLegacyRedirect || !htmlElement) {
+			const redirectDocument = isLegacyRedirect
+				? parse(html, { scriptingEnabled: false })
+				: document;
+			const targetUrl = extractRefreshRedirectTarget(redirectDocument);
+			if (!targetUrl) {
+				const problem = isLegacyRedirect
+					? "legacy redirect is missing a valid refresh target"
+					: "missing HTML root and redirect marker";
+				errors.push(`${relativeFile}: ${problem}`);
+				continue;
+			}
 			redirects.push({ file: resolvedFile, relativeFile, targetUrl });
 			redirectCount += 1;
-			continue;
-		}
-		if (!hasExplicitHtmlStartTag(document)) {
-			errors.push(`${relativeFile}: missing HTML root and redirect marker`);
 			continue;
 		}
 
@@ -392,16 +405,13 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 		const edge = redirectEdges.get(redirect.file);
 		// A meta refresh navigates fresh, so only a final hop directly targeting a
 		// non-redirect local target carries an effective fragment onto that target.
-		if (
-			!edge ||
-			edge.kind !== "local" ||
-			edge.hash.length <= 1 ||
-			redirectEdges.has(edge.targetFile)
-		) {
+		if (!edge || edge.kind !== "local" || redirectEdges.has(edge.targetFile)) {
 			continue;
 		}
 
-		const decoded = decodeFragment(edge.hash.slice(1));
+		const rawFragment = getAnchorFragment(edge.hash);
+		if (!rawFragment) continue;
+		const decoded = decodeFragment(rawFragment);
 		if (decoded.error) {
 			errors.push(
 				`${redirect.relativeFile}: malformed redirect target fragment: ${redirect.targetUrl}`,
@@ -429,9 +439,10 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 				continue;
 			}
 
+			const rawFragment = ref.checkFragment
+				? getAnchorFragment(local.parsed.hash)
+				: "";
 			if (local.isFragmentOnly) {
-				if (!ref.checkFragment) continue;
-				const rawFragment = local.parsed.hash.slice(1);
 				if (!rawFragment) continue;
 				const decoded = decodeFragment(rawFragment);
 				if (decoded.error) {
@@ -473,12 +484,8 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 				continue;
 			}
 
-			if (
-				ref.checkFragment &&
-				local.parsed.hash.length > 1 &&
-				!redirectEdges.has(resolvedTarget)
-			) {
-				const decoded = decodeFragment(local.parsed.hash.slice(1));
+			if (rawFragment && !redirectEdges.has(resolvedTarget)) {
+				const decoded = decodeFragment(rawFragment);
 				if (decoded.error) {
 					errors.push(
 						`${page.relativeFile}: malformed fragment: ${ref.rawValue}`,

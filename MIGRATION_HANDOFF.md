@@ -4,24 +4,22 @@
 > **Template Base**: [saicaca/fuwari](https://github.com/saicaca/fuwari) (Astro 5 + Tailwind CSS + Pagefind + Swup + Expressive Code)  
 > **Target Audience**: Repository owner (PR review) and any downstream coding agent (Cursor / Windsurf / Claude Code / Codex) taking over local build verification, visual polish, and post-launch Twikoo integration.
 
-## 1. How to Import This Branch and Open a PR
+## 1. Verify the Migration Locally
 
 From your local clone of `SunnyRx/SunnyRx.github.io`:
 
 ```bash
-# 1. Import the feat/astro-fuwari branch from the bundle
-git fetch /path/to/fuwari-migration.bundle feat/astro-fuwari:feat/astro-fuwari
-
-# 2. Switch to the branch and verify locally (requires Node >= 20 and pnpm 9)
-git checkout feat/astro-fuwari
+git fetch origin
+git switch feat/astro-fuwari
 pnpm install --frozen-lockfile
+pnpm test
 pnpm check
+pnpm type-check
 pnpm build
 pnpm preview
-
-# 3. Push branch and open a Pull Request on GitHub
-git push -u origin feat/astro-fuwari
 ```
+
+Use Node 24 as in GitHub Actions. `package.json` requires Node ≥22.23.4 and pins pnpm 9.14.4.
 
 > **Important GitHub Pages setting before merging to `master`**:  
 > Go to **Repository Settings -> Pages -> Build and deployment -> Source** and switch from **Deploy from a branch** to **GitHub Actions**. Once merged to `master`, `.github/workflows/deploy.yml` will build the site + Pagefind index and deploy `./dist` automatically.
@@ -37,25 +35,25 @@ git push -u origin feat/astro-fuwari
    - Converted all 42 posts (24 `.markdown` + 18 `.md`) to Fuwari's schema (`title`, `published`, `description`, `image`, `tags`, `category`, `draft`, `lang`, `translationKey`).
    - Normalized filenames to lowercase `.md` (including fixing the duplicated date prefix on `2026-03-06-2026-03-06-thoughts-on-openclaw-memory.md` -> `thoughts-on-openclaw-memory.md`).
    - Replaced all 3 legacy Jekyll Liquid usages:
-     - `game-design-talk-about-fragments-of-memory.md`: `{% include animation.html ... %}` -> HTML5 `<video autoplay loop muted playsinline ...>`.
+     - `game-design-talk-about-fragments-of-memory.md`: `{% include animation.html ... %}` -> HTML5 video.
      - `from-nobelium-to-jekyll.md` & `how-i-use-ai-with-brower.md`: `{% post_url ... %}` -> `/posts/<slug>/`.
    - Copied the entire `/img/` directory (164 references) into `public/img/`.
 
 3. **Legacy URL Preservation (`src/data/legacy-redirects.ts`)**
-   - All 42 historical Jekyll `permalink: pretty` URLs (`/<YYYY>/<MM>/<DD>/<raw-slug>/`) are mapped to `/posts/<slug>/` via Astro `redirects` in `astro.config.mjs`.
+   - `src/data/legacy-redirects.ts` maps all 42 historical Jekyll `permalink: pretty` URLs (`/<YYYY>/<MM>/<DD>/<raw-slug>/`) to `/posts/<slug>/`.
 
 4. **Standalone Pages & Friends**
-   - Migrated `about`, `works`, and `tools` into `src/content/spec/{about,works,tools}.md` with dedicated pages at `/about/`, `/works/`, and `/tools/`.
-   - Preserved the 8 friend links in `src/data/friends.ts` and rendered them inside `src/content/spec/about.md`.
+   - Edit the About page in `src/pages/about.astro` and its eight friend links in `src/data/friends.ts`.
+   - Edit the Works and Tools lists in `src/data/works.ts` and `src/data/tools.ts`; their Japanese text is in `src/data/works.ja.ts` and `src/data/tools.ja.ts`. The two languages share `src/components/pages/WorksPage.astro` and `src/components/pages/ToolsPage.astro`.
 
 5. **Bilingual Support (Chinese + Japanese Ready)**
-   - Extended `src/content/config.ts` with `translationKey`.
+   - The article schema, including `translationKey`, is defined in `src/content.config.ts`.
    - Updated `src/utils/url-utils.ts` and `src/utils/content-utils.ts` so default homepage, pagination, archive, tags, and RSS only list Chinese posts, while Japanese posts live under `src/content/posts/ja/` and route to `/ja/posts/<slug>/`.
    - Added `/ja/` index page (`src/pages/ja/index.astro`) and `/ja/posts/[...slug].astro`.
    - Both Chinese and Japanese post templates automatically render a `中文 / 日本語` switcher bar and inject `<link rel="alternate" hreflang="..." />` + `x-default` in `<head>` whenever two posts share the same `translationKey`.
 
 6. **CI / CD (`.github/workflows/deploy.yml`)**
-   - Runs `pnpm check` and `pnpm build` on every Pull Request and push to `master`.
+   - Runs `pnpm test`, `pnpm check`, `pnpm type-check`, and `pnpm build` on pull requests and pushes to `master`.
    - Automatically deploys `./dist` to GitHub Pages on `master`.
 
 ## 3. Verification Status (Completed in Sandbox Node 22.14 + pnpm 9.14.4)

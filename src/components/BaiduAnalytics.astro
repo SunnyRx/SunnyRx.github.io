@@ -1,0 +1,21 @@
+---
+import { baiduAnalyticsId } from "@/config";
+
+const hostname = Astro.site?.hostname;
+---
+{hostname && baiduAnalyticsId && (
+    <script is:inline define:vars={{ hostname, baiduAnalyticsId }}>
+        if (window.location.hostname === hostname && !window._hmt) {
+            window._hmt = [];
+            const script = document.createElement("script");
+            script.async = true;
+            script.src = `https://hm.baidu.com/hm.js?${baiduAnalyticsId}`;
+            document.head.appendChild(script);
+
+            document.addEventListener("swup:page:view", () => {
+                const { pathname, search } = window.location;
+                window._hmt.push(["_trackPageview", pathname + search]);
+            });
+        }
+    </script>
+)}

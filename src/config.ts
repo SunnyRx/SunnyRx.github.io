@@ -104,6 +104,8 @@ export const licenseConfig: LicenseConfig = {
 	url: "https://creativecommons.org/licenses/by-nc-nd/4.0/",
 };
 
+export const baiduAnalyticsId: string = "81f5525033c6774262ce60bfdf938b0e";
+
 export const expressiveCodeConfig: ExpressiveCodeConfig = {
 	theme: "github-dark",
 };

@@ -12,6 +12,7 @@ import "../styles/scrollbar.css";
 import "../styles/photoswipe.css";
 import "../styles/expressive-code.css";
 
+import BaiduAnalytics from "@components/BaiduAnalytics.astro";
 import ConfigCarrier from "@components/ConfigCarrier.astro";
 import { profileConfig, siteConfig } from "@/config";
 import {
@@ -118,6 +119,7 @@ const bannerOffset =
 			gtag("js", new Date());
 			gtag("config", "G-4E2ZXH489S");
 		</script>
+		<BaiduAnalytics />
 		<meta name="description" content={description || pageTitle}>
 		<meta name="author" content={profileConfig.name}>
 		<link rel="canonical" href={canonicalURL} />

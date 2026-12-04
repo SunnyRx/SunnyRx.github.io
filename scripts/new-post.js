@@ -16,17 +16,16 @@ const args = process.argv.slice(2)
 
 if (args.length === 0) {
   console.error(`Error: No filename argument provided
-Usage: npm run new-post -- <filename>`)
+Usage: pnpm new-post <filename>`)
   process.exit(1) // Terminate the script and return error code 1
 }
 
-let fileName = args[0]
-
-// Add .md extension if not present
-const fileExtensionRegex = /\.(md|mdx)$/i
-if (!fileExtensionRegex.test(fileName)) {
-  fileName += ".md"
+const inputName = args[0]
+if (/\.mdx$/i.test(inputName)) {
+  console.error("Error: MDX posts are not supported. Use a .md filename.")
+  process.exit(1)
 }
+const fileName = `${inputName.replace(/\.md$/i, "")}.md`
 
 const targetDir = path.resolve("./src/content/posts/")
 const fullPath = path.resolve(targetDir, fileName)

@@ -39,9 +39,12 @@ PS：途中绘师对这个游戏和角色非常有热情，差点拦不住她想
 
 最后游戏完成的样子：
 
-<video autoplay loop muted playsinline poster="/img/in-post/post-FOM/03.webp" width="630" height="474" aria-label="《回忆碎片》实际游戏画面">
-  <source src="/img/in-post/post-FOM/03.mp4" type="video/mp4" />
-</video>
+<figure>
+  <video controls loop playsinline preload="none" poster="/img/in-post/post-FOM/03.webp" width="630" height="474" aria-label="《回忆碎片》实际游戏画面">
+    <source src="/img/in-post/post-FOM/03.mp4" type="video/mp4" />
+  </video>
+  <figcaption><a href="/img/in-post/post-FOM/03.gif">查看原始 GIF 动画</a></figcaption>
+</figure>
 
 接下来的内容涉及一点剧透内容，可以体验过游戏后再阅读~
 

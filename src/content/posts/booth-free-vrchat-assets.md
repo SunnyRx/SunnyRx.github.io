@@ -562,7 +562,7 @@ translationKey: "booth-free-vrchat-assets"
 
 ### Sunao Shader
 
-![Sunao Shader](/img/in-post/post-VRChat-collection/Shader_Sunao Shader.webp)
+![Sunao Shader](/img/in-post/post-VRChat-collection/Shader_Sunao%20Shader.webp)
 
 作者：揚茄子研究所
 

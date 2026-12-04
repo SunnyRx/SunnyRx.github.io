@@ -90,8 +90,6 @@ To add a Japanese version of any Chinese post (for example `thoughts-on-openclaw
 ## 5. Planned Phase 2 (Post-Launch): Anonymous Comments via Twikoo
 
 - Owner explicitly requested **anonymous commenting support** and chose **Twikoo** (to be integrated after the migrated blog goes live).
-- Mount point is marked with a comment in both:
-  - `src/pages/posts/[...slug].astro`
-  - `src/pages/ja/posts/[...slug].astro`
+- The mount point for both languages is marked in `src/components/pages/PostArticle.astro`.
 - **Swup gotcha**: Fuwari uses `@swup/astro` for SPA-like page transitions. When integrating Twikoo, initialize it on initial load **and** hook into `window.swup.hooks.on("content:replace", initTwikoo)` so comments reload properly on client-side navigation.
 - Configure Twikoo admin settings to make Nickname / Email / Website optional for true anonymous commenting.

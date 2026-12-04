@@ -19,20 +19,26 @@ export function getPostUrlBySlug(slug: string): string {
 	return url(`/posts/${slug}/`);
 }
 
-export function getTagUrl(tag: string): string {
-	if (!tag) return url("/archive/");
-	return url(`/archive/?tag=${encodeURIComponent(tag.trim())}`);
+export function getArchiveUrl(lang?: string): string {
+	return url(lang === "ja" ? "/ja/archive/" : "/archive/");
+}
+
+export function getTagUrl(tag: string, lang?: string): string {
+	const archiveUrl = getArchiveUrl(lang);
+	if (!tag) return archiveUrl;
+	return `${archiveUrl}?tag=${encodeURIComponent(tag.trim())}`;
 }
 
 export function getCategoryUrl(category: string | null, lang?: string): string {
+	const archiveUrl = getArchiveUrl(lang);
 	if (
 		!category ||
 		category.trim() === "" ||
 		category.trim().toLowerCase() ===
 			i18n(I18nKey.uncategorized, lang).toLowerCase()
 	)
-		return url("/archive/?uncategorized=true");
-	return url(`/archive/?category=${encodeURIComponent(category.trim())}`);
+		return `${archiveUrl}?uncategorized=true`;
+	return `${archiveUrl}?category=${encodeURIComponent(category.trim())}`;
 }
 
 export function getDir(path: string): string {

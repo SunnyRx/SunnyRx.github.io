@@ -445,6 +445,7 @@ document.addEventListener(
 			return;
 		event.preventDefault();
 		event.stopPropagation();
+		document.dispatchEvent(new Event("site:language-navigation"));
 		window.location.assign(link.href);
 	},
 	true,

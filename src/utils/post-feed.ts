@@ -42,6 +42,8 @@ export async function renderPostFeed(
 			const legacyPath = isLegacyFeed
 				? legacyPathByPost.get(postPath)
 				: undefined;
+			const categories = new Set(post.data.tags);
+			if (post.data.category) categories.add(post.data.category);
 			return {
 				title: post.data.title,
 				pubDate: post.data.published,
@@ -51,9 +53,7 @@ export async function renderPostFeed(
 				customData: legacyPath
 					? `<guid isPermaLink="true">${new URL(url(legacyPath), site).href}</guid>`
 					: undefined,
-				categories: post.data.category
-					? [...post.data.tags, post.data.category]
-					: post.data.tags,
+				categories: [...categories],
 				content: sanitizeHtml(parser.render(cleanedContent), {
 					allowedTags: sanitizeHtml.defaults.allowedTags.concat(["img"]),
 				}),

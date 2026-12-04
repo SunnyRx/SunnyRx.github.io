@@ -1,0 +1,8 @@
+---
+const site = Astro.site ?? Astro.url;
+const chineseHome = new URL("/", site);
+const japaneseHome = new URL("/ja/", site);
+---
+<link rel="alternate" hreflang="zh-Hans" href={chineseHome} />
+<link rel="alternate" hreflang="ja" href={japaneseHome} />
+<link rel="alternate" hreflang="x-default" href={chineseHome} />

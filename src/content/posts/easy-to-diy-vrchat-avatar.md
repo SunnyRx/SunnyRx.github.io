@@ -48,7 +48,7 @@ translationKey: "easy-to-diy-vrchat-avatar"
 
 使用这些VRChat的模型一个好处就是不用自己做额外的处理，例如使用Blender做眼睛追踪、添加VRChat SDK的脚本等，基本上导入Unity项目后就可以直接上传到VRChat。
 
-笔者整理了一些BOOTH上的免费模型，详情请参考[BOOTH免费VRChat资源整理](https://sunnyrx.com/2020/01/06/BOOTH-free-VRChat-assets/#avatar)一文。
+笔者整理了一些BOOTH上的免费模型，详情请参考[BOOTH免费VRChat资源整理](/posts/booth-free-vrchat-assets/#avatar)一文。
 
 ### 着色器Arktoon-Shaders
 
@@ -64,7 +64,7 @@ translationKey: "easy-to-diy-vrchat-avatar"
 
 如果有兴趣折腾，也可以尝试给模型替换不同的Shader，以表现出不一样的效果。
 
-笔者也整理了一些BOOTH上的免费Shader，详情请参考[BOOTH免费VRChat资源整理](https://sunnyrx.com/2020/01/06/BOOTH-free-VRChat-assets/#shader)一文。
+笔者也整理了一些BOOTH上的免费Shader，详情请参考[BOOTH免费VRChat资源整理](/posts/booth-free-vrchat-assets/#shader)一文。
 
 ### Unity 2018.4.20f1
 

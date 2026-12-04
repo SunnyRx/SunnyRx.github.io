@@ -1,0 +1,30 @@
+---
+import { legacyRedirects } from "@/data/legacy-redirects";
+import type { GetStaticPaths } from "astro";
+
+export const getStaticPaths = (() =>
+	Object.entries(legacyRedirects).map(([source, target]) => {
+		const [, year, month, day, slug] = source.split("/");
+		return { params: { year, month, day, slug }, props: { target } };
+	})) satisfies GetStaticPaths;
+
+const { target } = Astro.props;
+const canonical = new URL(target, Astro.site ?? Astro.url);
+---
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8" />
+        <title>文章已迁移</title>
+        <meta name="robots" content="noindex" />
+        <link rel="canonical" href={canonical} />
+        <script is:inline define:vars={{ target }}>
+            const destination = new URL(target, window.location.origin);
+            destination.search = window.location.search;
+            destination.hash = window.location.hash;
+            window.location.replace(destination.href);
+        </script>
+        <noscript><meta http-equiv="refresh" content={`0;url=${target}`} /></noscript>
+    </head>
+    <body><a href={target}>前往新地址</a></body>
+</html>

@@ -248,16 +248,19 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 		const resolvedFile = path.resolve(file);
 		const relativeFile = toRelativePosixPath(resolvedFile, resolvedOutputRoot);
 		const html = await readFile(resolvedFile, "utf8");
-		const document = parse(html, { sourceCodeLocationInfo: true });
+		const document = parse(html, {
+			scriptingEnabled: false,
+			sourceCodeLocationInfo: true,
+		});
 
-		if (!hasExplicitHtmlStartTag(document)) {
-			const targetUrl = extractRefreshRedirectTarget(document);
-			if (!targetUrl) {
-				errors.push(`${relativeFile}: missing HTML root and redirect marker`);
-				continue;
-			}
+		const targetUrl = extractRefreshRedirectTarget(document);
+		if (targetUrl) {
 			redirects.push({ file: resolvedFile, relativeFile, targetUrl });
 			redirectCount += 1;
+			continue;
+		}
+		if (!hasExplicitHtmlStartTag(document)) {
+			errors.push(`${relativeFile}: missing HTML root and redirect marker`);
 			continue;
 		}
 

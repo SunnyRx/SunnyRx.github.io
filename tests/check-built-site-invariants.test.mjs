@@ -624,7 +624,7 @@ test("all 42 real legacy redirects from src/data/legacy-redirects.ts pass invari
 	};
 	for (const [fromRoute, toRoute] of entries) {
 		files[routeToFilePath(fromRoute)] =
-			`<!doctype html><title>Redirecting to: ${toRoute}</title><meta http-equiv="refresh" content="0;url=${toRoute}"><meta name="robots" content="noindex"><link rel="canonical" href="https://sunnyrx.com${toRoute}"><body><a href="${toRoute}">Redirecting from <code>${fromRoute}</code> to <code>${toRoute}</code></a></body>`;
+			`<!doctype html><html><head><title>Redirecting to: ${toRoute}</title><noscript><meta http-equiv="refresh" content="0;url=${toRoute}"></noscript><meta name="robots" content="noindex"><link rel="canonical" href="https://sunnyrx.com${toRoute}"></head><body><a href="${toRoute}">Redirecting from <code>${fromRoute}</code> to <code>${toRoute}</code></a></body></html>`;
 		const targetFile = routeToFilePath(toRoute);
 		if (!files[targetFile]) {
 			files[targetFile] = pageHtml({ body: `<h1>${toRoute}</h1>` });

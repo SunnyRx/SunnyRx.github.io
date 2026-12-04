@@ -28,7 +28,6 @@ import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-cop
 // https://astro.build/config
 export default defineConfig({
 	site: "https://sunnyrx.com",
-	redirects: legacyRedirects,
 	base: "/",
 	trailingSlash: "always",
 	// Astro 7 default switched compressHTML from `true` to `'jsx'` (JSX-style whitespace
@@ -103,7 +102,9 @@ export default defineConfig({
 			}
 		}),
         svelte(),
-		sitemap(),
+		sitemap({
+			filter: (page) => !Object.hasOwn(legacyRedirects, new URL(page).pathname),
+		}),
 	],
 	markdown: {
 		processor: unified({

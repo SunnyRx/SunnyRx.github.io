@@ -4,6 +4,7 @@ import { onMount } from "svelte";
 import I18nKey from "../i18n/i18nKey";
 import { getTagLabel } from "../i18n/tag-labels";
 import { i18n } from "../i18n/translation";
+import { formatDateToYYYYMMDD } from "../utils/date-utils";
 import { getPostUrlBySlug } from "../utils/url-utils";
 
 export let tags: string[] = [];
@@ -33,7 +34,7 @@ function toDate(value: Date | string): Date {
 function buildGroups(posts: Post[]): Group[] {
 	const grouped = posts.reduce(
 		(acc, post) => {
-			const year = toDate(post.data.published).getFullYear();
+			const year = toDate(post.data.published).getUTCFullYear();
 			if (!acc[year]) {
 				acc[year] = [];
 			}
@@ -56,10 +57,7 @@ function buildGroups(posts: Post[]): Group[] {
 let groups: Group[] = buildGroups(sortedPosts);
 
 function formatDate(date: Date | string) {
-	const d = toDate(date);
-	const month = (d.getMonth() + 1).toString().padStart(2, "0");
-	const day = d.getDate().toString().padStart(2, "0");
-	return `${month}-${day}`;
+	return formatDateToYYYYMMDD(toDate(date)).slice(5);
 }
 
 function formatTag(tagList: string[]) {

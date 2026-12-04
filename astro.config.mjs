@@ -26,9 +26,11 @@ import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 
+const site = "https://sunnyrx.com";
+
 // https://astro.build/config
 export default defineConfig({
-	site: "https://sunnyrx.com",
+	site,
 	base: "/",
 	trailingSlash: "always",
 	// Astro 7 default switched compressHTML from `true` to `'jsx'` (JSX-style whitespace
@@ -119,7 +121,7 @@ export default defineConfig({
 				parseDirectiveNode,
 			],
 			rehypePlugins: [
-				rehypeFragmentDirectives,
+				[rehypeFragmentDirectives, { site }],
 				rehypeKatex,
 				rehypeSlug,
 				[

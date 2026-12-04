@@ -12,7 +12,7 @@
 
 - **双语**：中文文章在 `src/content/posts/`，日语文章在 `src/content/posts/ja/`，通过 `translationKey` 互相关联；导航、界面文案、日期与阅读时长都按语言切换。
 - **主题**：卡片改成细描边、分类只显示纯数字、标签改成镂空描边、去掉标题前的强调竖条；首页正文不再压在头图上。
-- **旧地址迁移**：42 条 Jekyll 时期的 `/YYYY/MM/DD/...` 链接用静态跳转页承接（meta refresh + `noindex` + 指向新地址的 canonical）。
+- **旧地址迁移**：42 条 Jekyll 时期的 `/YYYY/MM/DD/...` 链接用静态跳转页承接，保留查询参数和章节锚点；关闭 JavaScript 时使用 meta refresh。跳转页带有 `noindex` 和指向新地址的 canonical。
 - **SEO**：每页自指 canonical、中日文 hreflang（含 `x-default`）、sitemap 只收内容页、robots 不屏蔽静态资源。
 - **部署**：GitHub Actions 构建并发布到 GitHub Pages。
 - **清理**：移除了上游自带的模板文档、issue 模板与 Vercel 配置。

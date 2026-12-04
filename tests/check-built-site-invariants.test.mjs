@@ -138,6 +138,26 @@ test("commented-out markup and inline script/style text do not trigger false pos
 	);
 });
 
+test("a normal page with a noscript refresh still gets page and asset checks", async () => {
+	await withSyntheticDist(
+		{
+			"index.html": pageHtml({
+				head: `<noscript>${redirectHtml("/fallback/")}</noscript>`,
+				body: '<div id="duplicate"></div><div id="duplicate"></div><img src="/missing.png">',
+			}),
+			"fallback/index.html": pageHtml(),
+		},
+		async (distDir) => {
+			const result = await checkBuiltSiteInvariants(distDir);
+			assert.deepEqual(result.errors, [
+				'index.html: duplicate id="duplicate" (2 occurrences)',
+				"index.html: local reference does not exist: /missing.png",
+			]);
+			assert.equal(result.redirectCount, 0);
+		},
+	);
+});
+
 test("HTML entity-encoded local resource URLs decode properly before file resolution", async () => {
 	await withSyntheticDist(
 		{
@@ -183,6 +203,32 @@ test("directories with matching asset names are rejected instead of treated as f
 			assert.ok(result.errors.some((error) => error.includes("/a.png")));
 			assert.ok(result.errors.some((error) => error.includes("/dir")));
 			assert.ok(result.errors.some((error) => error.includes("/empty/")));
+		},
+	);
+});
+
+test("text fragments keep page and element ID checks", async () => {
+	await withSyntheticDist(
+		{
+			"index.html": pageHtml({
+				body: `
+					<h2 id="literal:~:text">Literal ID</h2>
+					<a href="#:~:text=Literal">same-page text fragment</a>
+					<a href="#literal%3A~%3Atext">encoded literal ID</a>
+					<a href="/post/#:~:text=Heading">cross-page text fragment</a>
+					<a href="/post/#heading:~:text=Heading">anchor with text fragment</a>
+					<a href="/post/#missing:~:text=Heading">missing anchor</a>
+					<a href="/missing/#:~:text=Heading">missing page</a>
+				`,
+			}),
+			"post/index.html": pageHtml({ body: '<h2 id="heading">Heading</h2>' }),
+		},
+		async (distDir) => {
+			const result = await checkBuiltSiteInvariants(distDir);
+			assert.deepEqual(result.errors, [
+				"index.html: local reference fragment does not exist: /post/#missing:~:text=Heading",
+				"index.html: local reference does not exist: /missing/#:~:text=Heading",
+			]);
 		},
 	);
 });
@@ -624,7 +670,7 @@ test("all 42 real legacy redirects from src/data/legacy-redirects.ts pass invari
 	};
 	for (const [fromRoute, toRoute] of entries) {
 		files[routeToFilePath(fromRoute)] =
-			`<!doctype html><title>Redirecting to: ${toRoute}</title><meta http-equiv="refresh" content="0;url=${toRoute}"><meta name="robots" content="noindex"><link rel="canonical" href="https://sunnyrx.com${toRoute}"><body><a href="${toRoute}">Redirecting from <code>${fromRoute}</code> to <code>${toRoute}</code></a></body>`;
+			`<!doctype html><html data-legacy-redirect><head><title>Redirecting to: ${toRoute}</title><noscript><meta http-equiv="refresh" content="0;url=${toRoute}"></noscript><meta name="robots" content="noindex"><link rel="canonical" href="https://sunnyrx.com${toRoute}"></head><body><a href="${toRoute}">Redirecting from <code>${fromRoute}</code> to <code>${toRoute}</code></a></body></html>`;
 		const targetFile = routeToFilePath(toRoute);
 		if (!files[targetFile]) {
 			files[targetFile] = pageHtml({ body: `<h1>${toRoute}</h1>` });

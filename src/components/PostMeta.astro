@@ -77,7 +77,7 @@ const className = Astro.props.class;
         <div class="flex flex-row flex-nowrap items-center">
             {(tags && tags.length > 0) && tags.map((tag, i) => (
                 <div class:list={[{"hidden": i == 0}, "mx-1.5 text-[var(--meta-divider)] text-sm"]}>/</div>
-                <a href={getTagUrl(tag)} aria-label={`View all posts with the ${getTagLabel(tag, Astro.locals.lang)} tag`}
+                <a href={getTagUrl(tag, Astro.locals.lang)} aria-label={`View all posts with the ${getTagLabel(tag, Astro.locals.lang)} tag`}
                    class="link-lg transition text-50 text-sm font-medium
                                 hover:text-[var(--primary)] dark:hover:text-[var(--primary)] whitespace-nowrap">
                     {getTagLabel(tag, Astro.locals.lang)}

@@ -97,8 +97,12 @@ export type PostForList = {
 	slug: string;
 	data: CollectionEntry<"posts">["data"];
 };
-export async function getSortedPostsList(): Promise<PostForList[]> {
-	const sortedFullPosts = await getRawSortedPosts("default");
+function getArchivePosts(lang?: string) {
+	return getRawSortedPosts(lang === "ja" ? "ja" : "default");
+}
+
+export async function getSortedPostsList(lang?: string): Promise<PostForList[]> {
+	const sortedFullPosts = await getArchivePosts(lang);
 
 	const sortedPostsList = sortedFullPosts.map((post) => ({
 		slug: post.id,
@@ -112,8 +116,8 @@ export type Tag = {
 	count: number;
 };
 
-export async function getTagList(): Promise<Tag[]> {
-	const allBlogPosts = await getRawSortedPosts("default");
+export async function getTagList(lang?: string): Promise<Tag[]> {
+	const allBlogPosts = await getArchivePosts(lang);
 
 	const countMap: { [key: string]: number } = {};
 	allBlogPosts.forEach((post: { data: { tags: string[] } }) => {
@@ -136,8 +140,8 @@ export type Category = {
 	url: string;
 };
 
-export async function getCategoryList(): Promise<Category[]> {
-	const allBlogPosts = await getRawSortedPosts("default");
+export async function getCategoryList(lang?: string): Promise<Category[]> {
+	const allBlogPosts = await getArchivePosts(lang);
 	const count: { [key: string]: number } = {};
 	allBlogPosts.forEach((post: { data: { category: string | null } }) => {
 		if (!post.data.category) return; // uncategorized posts stay reachable via archive and tags
@@ -159,7 +163,7 @@ export async function getCategoryList(): Promise<Category[]> {
 		ret.push({
 			name: c,
 			count: count[c],
-			url: getCategoryUrl(c),
+			url: getCategoryUrl(c, lang),
 		});
 	}
 	return ret;

@@ -57,7 +57,7 @@ const dateStr = formatDateToYYYYMMDD(published);
                 <div class="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-1">
                     {tags.slice(0, 4).map((tag) => (
                         <a
-                            href={getTagUrl(tag)}
+                            href={getTagUrl(tag, Astro.locals.lang)}
                             class="transition hover:text-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded"
                         >
                             #{getTagLabel(tag, Astro.locals.lang)}

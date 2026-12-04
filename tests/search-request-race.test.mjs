@@ -515,6 +515,25 @@ test("desktop click-outside while in-flight prevents late results from reopening
 	harness.unmount();
 });
 
+test("Swup navigation dismisses desktop and mobile search results", async () => {
+	for (const isDesktop of [true, false]) {
+		const result = { url: "/post/", meta: { title: "Post" }, excerpt: "" };
+		const harness = createHarness({
+			pagefind: { search: async () => ({ results: [{ data: async () => result }] }) },
+		});
+		harness.doc.dispatch("pagefindready");
+		if (!isDesktop) harness.session.togglePanel();
+		await harness.session.handleInput("astro", isDesktop);
+		assert.deepEqual(harness.state.results, [result]);
+		assert.equal(harness.isPanelOpen(), true);
+
+		harness.doc.dispatch("swup:visit:start");
+		assert.equal(harness.isPanelOpen(), false);
+		assert.deepEqual(harness.state.results, []);
+		harness.unmount();
+	}
+});
+
 test("mobile close invalidates in-flight search and reopening refreshes results", async () => {
 	const requests = [];
 	const harness = createHarness({

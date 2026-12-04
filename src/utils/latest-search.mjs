@@ -332,14 +332,19 @@ export function createSearchSession({
 			externalPointerActive = false;
 		};
 
-		const handleDocumentClick = (event) => {
+		const dismissSearch = () => {
 			if (destroyed) return;
+			externalPointerActive = false;
+			clearPendingBreakpointFocusLoss();
+			cancelActiveSearch({ closePanel: true });
+		};
+
+		const handleDocumentClick = (event) => {
 			externalPointerActive = false;
 			if (isSearchTarget(event?.target)) {
 				return;
 			}
-			clearPendingBreakpointFocusLoss();
-			cancelActiveSearch({ closePanel: true });
+			dismissSearch();
 		};
 
 		const handleDocumentFocusOut = (event) => {
@@ -386,6 +391,7 @@ export function createSearchSession({
 		doc?.addEventListener("click", handleDocumentClick);
 		doc?.addEventListener("focusout", handleDocumentFocusOut);
 		doc?.addEventListener("focusin", handleDocumentFocusIn);
+		doc?.addEventListener("swup:visit:start", dismissSearch);
 
 		const resolvedMatchMedia =
 			typeof matchMediaFn === "function"
@@ -491,6 +497,7 @@ export function createSearchSession({
 			doc?.removeEventListener("click", handleDocumentClick);
 			doc?.removeEventListener("focusout", handleDocumentFocusOut);
 			doc?.removeEventListener("focusin", handleDocumentFocusIn);
+			doc?.removeEventListener("swup:visit:start", dismissSearch);
 			doc?.removeEventListener("pagefindready", handlePagefindReady);
 			doc?.removeEventListener("pagefindloaderror", handlePagefindLoadError);
 			if (unsubscribeViewportChange) {

@@ -1,5 +1,11 @@
 const DESKTOP_BREAKPOINT_QUERY = "(min-width: 1024px)";
 const BREAKPOINT_FOCUS_LOSS_TTL_MS = 200;
+const NAVIGATION_EVENTS = [
+	"swup:visit:start",
+	"swup:link:self",
+	"swup:link:anchor",
+	"site:language-navigation",
+];
 
 function hasKeyword(keyword) {
 	return typeof keyword === "string" && keyword.trim().length > 0;
@@ -391,7 +397,9 @@ export function createSearchSession({
 		doc?.addEventListener("click", handleDocumentClick);
 		doc?.addEventListener("focusout", handleDocumentFocusOut);
 		doc?.addEventListener("focusin", handleDocumentFocusIn);
-		doc?.addEventListener("swup:visit:start", dismissSearch);
+		for (const event of NAVIGATION_EVENTS) {
+			doc?.addEventListener(event, dismissSearch);
+		}
 
 		const resolvedMatchMedia =
 			typeof matchMediaFn === "function"
@@ -497,7 +505,9 @@ export function createSearchSession({
 			doc?.removeEventListener("click", handleDocumentClick);
 			doc?.removeEventListener("focusout", handleDocumentFocusOut);
 			doc?.removeEventListener("focusin", handleDocumentFocusIn);
-			doc?.removeEventListener("swup:visit:start", dismissSearch);
+			for (const event of NAVIGATION_EVENTS) {
+				doc?.removeEventListener(event, dismissSearch);
+			}
 			doc?.removeEventListener("pagefindready", handlePagefindReady);
 			doc?.removeEventListener("pagefindloaderror", handlePagefindLoadError);
 			if (unsubscribeViewportChange) {

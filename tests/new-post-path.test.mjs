@@ -5,6 +5,7 @@ import {
 	mkdir,
 	mkdtemp,
 	readFile,
+	readdir,
 	rm,
 	symlink,
 	writeFile,
@@ -36,14 +37,15 @@ const EXPECTED_FRONTMATTER_KEYS = [
 const WINDOWS_RESERVED_NAME =
 	/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
 
+function withMarkdownExtension(filename) {
+	return `${filename.replace(/\.md$/i, "")}.md`;
+}
+
 function isAllowedOnCurrentPlatform(filename) {
 	if (process.platform !== "win32") return true;
 	if (/[<>:"|?*]/.test(filename)) return false;
 	if ([...filename].some((char) => char.charCodeAt(0) < 32)) return false;
-	const targetName = /\.(md|mdx)$/i.test(filename)
-		? filename
-		: `${filename}.md`;
-	const segments = targetName.split(/[\\/]/);
+	const segments = withMarkdownExtension(filename).split(/[\\/]/);
 	return segments.every(
 		(segment) =>
 			segment.length > 0 &&
@@ -54,8 +56,7 @@ function isAllowedOnCurrentPlatform(filename) {
 }
 
 function expectedOutputPath(root, filename) {
-	const withExt = /\.(md|mdx)$/i.test(filename) ? filename : `${filename}.md`;
-	return path.resolve(root, "src/content/posts", withExt);
+	return path.resolve(root, "src/content/posts", withMarkdownExtension(filename));
 }
 
 async function assertGeneratedPostFrontmatter(filePath, expectedTitle) {
@@ -122,6 +123,19 @@ test("keeps supported nested post paths inside the posts directory", async () =>
 		const created = path.join(root, "src/content/posts/2026/hello.md");
 		assert.equal(existsSync(created), true);
 		await assertGeneratedPostFrontmatter(created, "2026/hello.md");
+	});
+});
+
+test("normalizes Markdown extensions to lower case and rejects MDX without creating a file", async () => {
+	await createTempProject(async (root) => {
+		const normalized = runNewPost(root, "hello.MD");
+		assert.equal(normalized.status, 0, normalized.stderr);
+		const unsupported = runNewPost(root, "ignored.MDX");
+		assert.notEqual(unsupported.status, 0);
+		assert.match(unsupported.stderr, /MDX posts are not supported/);
+		assert.deepEqual(await readdir(path.join(root, "src/content/posts")), [
+			"hello.md",
+		]);
 	});
 });
 
@@ -300,7 +314,7 @@ test("generated valid filenames round-trip exact string titles through parseFron
 		"---",
 		"\ndraft: true",
 	];
-	const extensions = ["", ".md", ".mdx"];
+	const extensions = ["", ".md", ".MD"];
 
 	await createTempProject(async (root) => {
 		const seenPaths = new Set();

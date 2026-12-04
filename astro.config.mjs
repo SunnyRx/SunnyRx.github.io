@@ -18,6 +18,7 @@ import remarkSectionize from "remark-sectionize";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { legacyRedirects } from "./src/data/legacy-redirects.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
+import { legacyPagination } from "./src/plugins/legacy-pagination.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
@@ -36,6 +37,7 @@ export default defineConfig({
 	// existing inline-element spacing in the Fuwari templates keeps rendering unchanged.
 	compressHTML: true,
 	integrations: [
+		legacyPagination(),
 		swup({
 			theme: false,
 			animationClass: "transition-swup-", // see https://swup.js.org/options/#animationselector

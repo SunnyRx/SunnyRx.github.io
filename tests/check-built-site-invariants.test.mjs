@@ -110,6 +110,38 @@ test("data-id attributes with identical values are not treated as duplicate id a
 	);
 });
 
+test("post pages require one visible title h1 and hierarchical body headings", async () => {
+	await withSyntheticDist(
+		{
+			"posts/valid/index.html": pageHtml({
+				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h2>Section</h2><h3>Detail</h3></div>',
+			}),
+			"ja/posts/invalid/index.html": pageHtml({
+				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h1>Section</h1><h3>Skipped level</h3></div>',
+			}),
+		},
+		async (distDir) => {
+			const result = await checkBuiltSiteInvariants(distDir);
+			assert.equal(result.errors.length, 3);
+			assert.ok(
+				result.errors.includes(
+					"ja/posts/invalid/index.html: expected exactly one <h1> for the article title, found 2",
+				),
+			);
+			assert.ok(
+				result.errors.includes(
+					"ja/posts/invalid/index.html: article body contains <h1>; body headings must start at <h2>",
+				),
+			);
+			assert.ok(
+				result.errors.includes(
+					"ja/posts/invalid/index.html: article heading level jumps from h1 to h3",
+				),
+			);
+		},
+	);
+});
+
 test("commented-out markup and inline script/style text do not trigger false positives", async () => {
 	await withSyntheticDist(
 		{
@@ -673,7 +705,11 @@ test("all 42 real legacy redirects from src/data/legacy-redirects.ts pass invari
 			`<!doctype html><html data-legacy-redirect><head><title>Redirecting to: ${toRoute}</title><noscript><meta http-equiv="refresh" content="0;url=${toRoute}"></noscript><meta name="robots" content="noindex"><link rel="canonical" href="https://sunnyrx.com${toRoute}"></head><body><a href="${toRoute}">Redirecting from <code>${fromRoute}</code> to <code>${toRoute}</code></a></body></html>`;
 		const targetFile = routeToFilePath(toRoute);
 		if (!files[targetFile]) {
-			files[targetFile] = pageHtml({ body: `<h1>${toRoute}</h1>` });
+			const isPostTarget = /^\/(?:ja\/)?posts\/.+\/$/.test(toRoute);
+			const body = isPostTarget
+				? `<h1 data-pagefind-meta="title">${toRoute}</h1><div class="markdown-content"><h2>Section</h2></div>`
+				: `<h1>${toRoute}</h1>`;
+			files[targetFile] = pageHtml({ body });
 		}
 	}
 

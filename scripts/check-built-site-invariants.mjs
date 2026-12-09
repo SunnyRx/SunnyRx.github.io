@@ -46,6 +46,55 @@ function walkElements(node, visitor, inToc = false) {
 	}
 }
 
+function findElement(node, predicate) {
+	if (node.tagName && predicate(node)) return node;
+	for (const child of node.childNodes ?? []) {
+		const found = findElement(child, predicate);
+		if (found) return found;
+	}
+	return null;
+}
+
+function checkArticleHeadingSemantics(document, relativeFile, errors) {
+	if (!/^(?:ja\/)?posts\/.+\/index\.html$/.test(relativeFile)) return;
+
+	const pageHeadings = [];
+	walkElements(document, (node) => {
+		if (node.tagName === "h1") pageHeadings.push(node);
+	});
+	if (pageHeadings.length !== 1) {
+		errors.push(
+			`${relativeFile}: expected exactly one <h1> for the article title, found ${pageHeadings.length}`,
+		);
+	}
+	const titleHeading = pageHeadings.find(
+		(node) => getAttribute(node, "data-pagefind-meta") === "title",
+	);
+	if (!titleHeading) {
+		errors.push(`${relativeFile}: article title must be marked as the page <h1>`);
+	} else if (
+		(getAttribute(titleHeading, "class") ?? "").split(/\s+/).includes("sr-only")
+	) {
+		errors.push(`${relativeFile}: article title <h1> must be visible`);
+	}
+
+	const markdownContent = findElement(document, (node) =>
+		(getAttribute(node, "class") ?? "").split(/\s+/).includes("markdown-content"),
+	);
+	if (!markdownContent) {
+		errors.push(`${relativeFile}: article Markdown content container is missing`);
+		return;
+	}
+
+	walkElements(markdownContent, (node) => {
+		if (node.tagName === "h1") {
+			errors.push(
+				`${relativeFile}: article body contains <h1>; body headings must start at <h2>`,
+			);
+		}
+	});
+}
+
 function extractRefreshRedirectTarget(document) {
 	let target = null;
 	walkElements(document, (node) => {
@@ -278,6 +327,7 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 		}
 
 		pageCount += 1;
+		checkArticleHeadingSemantics(document, relativeFile, errors);
 		let mainCount = 0;
 		let tocContainerCount = 0;
 		const idCounts = new Map();

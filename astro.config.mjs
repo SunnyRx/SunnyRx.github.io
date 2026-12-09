@@ -25,6 +25,7 @@ import { rehypeFragmentDirectives } from "./src/plugins/rehype-fragment-directiv
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
+import { remarkNormalizePostHeadings } from "./src/plugins/remark-normalize-post-headings.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 
 const site = "https://sunnyrx.com";
@@ -119,6 +120,7 @@ export default defineConfig({
 				remarkExcerpt,
 				remarkGithubAdmonitionsToDirectives,
 				remarkDirective,
+				remarkNormalizePostHeadings,
 				remarkSectionize,
 				parseDirectiveNode,
 			],

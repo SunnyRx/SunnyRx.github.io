@@ -86,22 +86,12 @@ function checkArticleHeadingSemantics(document, relativeFile, errors) {
 		return;
 	}
 
-	let previousLevel = 1;
 	walkElements(markdownContent, (node) => {
-		const match = node.tagName.match(/^h([1-6])$/);
-		if (!match) return;
-		const level = Number(match[1]);
-		if (level === 1) {
+		if (node.tagName === "h1") {
 			errors.push(
 				`${relativeFile}: article body contains <h1>; body headings must start at <h2>`,
 			);
 		}
-		if (level > previousLevel + 1) {
-			errors.push(
-				`${relativeFile}: article heading level jumps from h${previousLevel} to h${level}`,
-			);
-		}
-		previousLevel = level;
 	});
 }
 

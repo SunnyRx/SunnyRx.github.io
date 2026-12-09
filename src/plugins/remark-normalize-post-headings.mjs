@@ -10,17 +10,31 @@ export function remarkNormalizePostHeadings() {
 		);
 		if (!isPost) return;
 
-		const sourceDepths = new Set();
-		visit(tree, "heading", (heading) => sourceDepths.add(heading.depth));
-		if (sourceDepths.size === 0) return;
-
-		const normalizedDepths = new Map(
-			[...sourceDepths]
-				.sort((left, right) => left - right)
-				.map((depth, index) => [depth, Math.min(index + 2, 6)]),
-		);
+		let firstSourceDepth = null;
 		visit(tree, "heading", (heading) => {
-			heading.depth = normalizedDepths.get(heading.depth) ?? heading.depth;
+			const sourceDepth = heading.depth;
+			if (firstSourceDepth === null) firstSourceDepth = sourceDepth;
+
+			const hProperties = { ...heading.data?.hProperties };
+			const currentClasses = hProperties.className;
+			const classNames = Array.isArray(currentClasses)
+				? currentClasses
+				: typeof currentClasses === "string"
+					? currentClasses.split(/\s+/).filter(Boolean)
+					: [];
+			hProperties.className = [
+				...new Set([...classNames, `post-heading-source-h${sourceDepth}`]),
+			];
+			heading.data = {
+				...heading.data,
+				hProperties,
+			};
+
+			// Anchor the outline to the first heading so later edits cannot renumber earlier headings.
+			heading.depth = Math.max(
+				2,
+				Math.min(sourceDepth - firstSourceDepth + 2, 6),
+			);
 		});
 	};
 }

@@ -110,19 +110,19 @@ test("data-id attributes with identical values are not treated as duplicate id a
 	);
 });
 
-test("post pages require one visible title h1 and hierarchical body headings", async () => {
+test("post pages require one visible title h1 and no body h1", async () => {
 	await withSyntheticDist(
 		{
 			"posts/valid/index.html": pageHtml({
-				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h2>Section</h2><h3>Detail</h3></div>',
+				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h2>Section</h2><h4>Nested source heading</h4></div>',
 			}),
 			"ja/posts/invalid/index.html": pageHtml({
-				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h1>Section</h1><h3>Skipped level</h3></div>',
+				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h1>Section</h1><h3>Nested source heading</h3></div>',
 			}),
 		},
 		async (distDir) => {
 			const result = await checkBuiltSiteInvariants(distDir);
-			assert.equal(result.errors.length, 3);
+			assert.equal(result.errors.length, 2);
 			assert.ok(
 				result.errors.includes(
 					"ja/posts/invalid/index.html: expected exactly one <h1> for the article title, found 2",
@@ -131,11 +131,6 @@ test("post pages require one visible title h1 and hierarchical body headings", a
 			assert.ok(
 				result.errors.includes(
 					"ja/posts/invalid/index.html: article body contains <h1>; body headings must start at <h2>",
-				),
-			);
-			assert.ok(
-				result.errors.includes(
-					"ja/posts/invalid/index.html: article heading level jumps from h1 to h3",
 				),
 			);
 		},

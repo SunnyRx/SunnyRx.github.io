@@ -1,0 +1,13 @@
+---
+import LegacyRedirect from "@/components/misc/LegacyRedirect.astro";
+import { legacySlugRedirects } from "@/data/legacy-slug-redirects";
+
+const source = "/simple-to-use-frp/";
+const target = legacySlugRedirects[source];
+
+if (!target) {
+	throw new Error(`Missing legacy redirect target for ${source}`);
+}
+---
+
+<LegacyRedirect target={target} />

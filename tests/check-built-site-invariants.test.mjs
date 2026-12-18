@@ -23,6 +23,9 @@ const scriptPath = fileURLToPath(
 const legacyRedirectsPath = fileURLToPath(
 	new URL("../src/data/legacy-redirects.ts", import.meta.url),
 );
+const legacySlugRedirectsPath = fileURLToPath(
+	new URL("../src/data/legacy-slug-redirects.ts", import.meta.url),
+);
 
 function pageHtml({
 	body = "",
@@ -682,6 +685,28 @@ test("all 42 real legacy redirects from src/data/legacy-redirects.ts pass invari
 		assert.deepEqual(result.errors, []);
 		assert.equal(result.redirectCount, 42);
 		assert.equal(result.pageCount, 43);
+	});
+});
+
+test("the undated FRP legacy alias resolves to its new post", async () => {
+	const source = await readFile(legacySlugRedirectsPath, "utf8");
+	const entries = parseLegacyRedirectsSource(source);
+	assert.deepEqual(entries, [
+		["/simple-to-use-frp/", "/posts/simple-to-use-frp/"],
+	]);
+
+	const files = {
+		"index.html": pageHtml({ body: "<p>Home</p>" }),
+		"posts/simple-to-use-frp/index.html": pageHtml({ body: "<p>Post</p>" }),
+	};
+	for (const [fromRoute, toRoute] of entries) {
+		files[routeToFilePath(fromRoute)] = redirectHtml(toRoute);
+	}
+
+	await withSyntheticDist(files, async (distDir) => {
+		const result = await checkBuiltSiteInvariants(distDir);
+		assert.deepEqual(result.errors, []);
+		assert.equal(result.redirectCount, 1);
 	});
 });
 

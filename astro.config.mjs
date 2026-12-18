@@ -17,6 +17,7 @@ import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { legacyRedirects } from "./src/data/legacy-redirects.ts";
+import { legacySlugRedirects } from "./src/data/legacy-slug-redirects.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
 import { legacyPagination } from "./src/plugins/legacy-pagination.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
@@ -28,6 +29,10 @@ import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 
 const site = "https://sunnyrx.com";
+const legacyRedirectPaths = new Set([
+	...Object.keys(legacyRedirects),
+	...Object.keys(legacySlugRedirects),
+]);
 
 // https://astro.build/config
 export default defineConfig({
@@ -108,7 +113,7 @@ export default defineConfig({
 		}),
         svelte(),
 		sitemap({
-			filter: (page) => !Object.hasOwn(legacyRedirects, new URL(page).pathname),
+			filter: (page) => !legacyRedirectPaths.has(new URL(page).pathname),
 		}),
 	],
 	markdown: {

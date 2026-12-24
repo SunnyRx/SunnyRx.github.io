@@ -15,8 +15,7 @@ import { render } from "astro:content";
 import { licenseConfig } from "src/config";
 import ImageWrapper from "../../../components/misc/ImageWrapper.astro";
 import PostMetadata from "../../../components/PostMeta.astro";
-import { profileConfig } from "../../../config";
-import { formatDateToYYYYMMDD } from "../../../utils/date-utils";
+import { buildBlogPostingJsonLd } from "../../../utils/structured-data";
 
 export async function getStaticPaths() {
 	const blogEntries = await getSortedJapanesePosts();
@@ -34,24 +33,26 @@ const translations = await getPostTranslations(entry.data.translationKey);
 const defaultTranslation =
 	translations.find((t) => t.lang === "zh_CN") || translations[0];
 
-const jsonLd = {
-	"@context": "https://schema.org",
-	"@type": "BlogPosting",
-	headline: entry.data.title,
-	description: entry.data.description || entry.data.title,
-	keywords: entry.data.tags,
-	author: {
-		"@type": "Person",
-		name: profileConfig.name,
-		url: Astro.site,
-	},
-	datePublished: formatDateToYYYYMMDD(entry.data.published),
-	inLanguage: "ja",
-};
+const siteUrl = Astro.site ?? Astro.url;
+const canonicalPostUrl = new URL(getPostUrlBySlug(entry.id), siteUrl).href;
+const markdownUrl = new URL(`/ja/posts/${entry.id.startsWith("ja/") ? entry.id.slice(3) : entry.id}.md`, siteUrl).href;
+const jsonLd = buildBlogPostingJsonLd({
+	site: siteUrl,
+	url: canonicalPostUrl,
+	title: entry.data.title,
+	description: entry.data.description,
+	tags: entry.data.tags,
+	category: entry.data.category,
+	published: entry.data.published,
+	updated: entry.data.updated,
+	image: entry.data.image,
+	lang: "ja",
+});
 ---
 <MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang="ja" setOGTypeArticle={true} headings={headings}>
     <Fragment slot="head">
         <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
+        <link rel="alternate" type="text/markdown" href={markdownUrl} />
         {translations.map((t) => (
             <link rel="alternate" hreflang={t.hreflang} href={new URL(t.url, Astro.site)} />
         ))}
@@ -80,7 +81,7 @@ const jsonLd = {
             </div>
 
             <div class="relative onload-animation">
-                <div
+                <h1
                     data-pagefind-body data-pagefind-weight="10" data-pagefind-meta="title"
                     class="transition w-full block font-bold mb-3
                     text-3xl md:text-[2.25rem]/[2.75rem]
@@ -89,7 +90,7 @@ const jsonLd = {
                     before:absolute before:top-[0.75rem] before:left-[-1.125rem]
                 ">
                     {entry.data.title}
-                </div>
+                </h1>
             </div>
 
             {translations.length > 1 && (

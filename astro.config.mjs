@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { unified } from "@astrojs/markdown-remark";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
@@ -26,6 +29,7 @@ import { rehypeFragmentDirectives } from "./src/plugins/rehype-fragment-directiv
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
+import { remarkNormalizePostHeadings } from "./src/plugins/remark-normalize-post-headings.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 
 const site = "https://sunnyrx.com";
@@ -33,6 +37,90 @@ const legacyRedirectPaths = new Set([
 	...Object.keys(legacyRedirects),
 	...Object.keys(legacySlugRedirects),
 ]);
+
+
+// Sitemap enrichment: per-post lastmod (updated ?? published) and hreflang
+// alternates for zh/ja pairs, read from post frontmatter at config load.
+// The content collection is not available here, so parse the few scalar
+// fields we need directly; anything unparsable is simply skipped.
+const postsDir = fileURLToPath(new URL("./src/content/posts/", import.meta.url));
+function readPostFrontmatter() {
+	const posts = [];
+	const walk = (dir) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const full = path.join(dir, entry.name);
+			if (entry.isDirectory()) walk(full);
+			else if (entry.name.endsWith(".md")) {
+				const id = path.relative(postsDir, full).replace(/\.md$/, "").split(path.sep).join("/");
+				const text = readFileSync(full, "utf8");
+				const fm = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+				const field = (name) =>
+					fm.match(new RegExp(`^${name}:\\s*"?([^"\\n]+)"?\\s*$`, "m"))?.[1]?.trim();
+				if (field("draft") === "true") continue;
+				const ja = id.startsWith("ja/") || field("lang") === "ja";
+				const date = field("updated") ?? field("published");
+				posts.push({
+					id,
+					ja,
+					translationKey: field("translationKey") ?? "",
+					urlPath: ja ? `/ja/posts/${id.replace(/^ja\//, "")}/` : `/posts/${id}/`,
+					lastmod: date && !Number.isNaN(Date.parse(date)) ? new Date(date) : undefined,
+				});
+			}
+		}
+	};
+	walk(postsDir);
+	return posts;
+}
+const sitemapPosts = readPostFrontmatter();
+const sitemapLastmod = new Map();
+const sitemapLinks = new Map();
+const latestPostDate = sitemapPosts.reduce(
+	(latest, post) => (post.lastmod && (!latest || post.lastmod > latest) ? post.lastmod : latest),
+	undefined,
+);
+for (const post of sitemapPosts) {
+	if (post.lastmod) sitemapLastmod.set(post.urlPath, post.lastmod);
+}
+if (latestPostDate) {
+	for (const p of ["/", "/ja/", "/archive/", "/ja/archive/"]) {
+		sitemapLastmod.set(p, latestPostDate);
+	}
+}
+// Static zh/ja page pairs.
+for (const [zh, ja] of [
+	["/", "/ja/"],
+	["/about/", "/ja/about/"],
+	["/archive/", "/ja/archive/"],
+	["/tools/", "/ja/tools/"],
+	["/works/", "/ja/works/"],
+]) {
+	const links = [
+		{ lang: "zh-Hans", url: new URL(zh, site).href },
+		{ lang: "ja", url: new URL(ja, site).href },
+		{ lang: "x-default", url: new URL(zh, site).href },
+	];
+	sitemapLinks.set(zh, links);
+	sitemapLinks.set(ja, links);
+}
+// Translated post pairs, matched by translationKey.
+const postsByTranslationKey = new Map();
+for (const post of sitemapPosts) {
+	if (!post.translationKey) continue;
+	const group = postsByTranslationKey.get(post.translationKey) ?? [];
+	group.push(post);
+	postsByTranslationKey.set(post.translationKey, group);
+}
+for (const group of postsByTranslationKey.values()) {
+	if (group.length < 2) continue;
+	const zh = group.find((post) => !post.ja);
+	const links = group.map((post) => ({
+		lang: post.ja ? "ja" : "zh-Hans",
+		url: new URL(post.urlPath, site).href,
+	}));
+	if (zh) links.push({ lang: "x-default", url: new URL(zh.urlPath, site).href });
+	for (const post of group) sitemapLinks.set(post.urlPath, links);
+}
 
 // https://astro.build/config
 export default defineConfig({
@@ -114,6 +202,16 @@ export default defineConfig({
         svelte(),
 		sitemap({
 			filter: (page) => !legacyRedirectPaths.has(new URL(page).pathname),
+			serialize(item) {
+				const pathname = new URL(item.url).pathname;
+				const lastmod = sitemapLastmod.get(pathname);
+				const links = sitemapLinks.get(pathname);
+				return {
+					...item,
+					...(lastmod ? { lastmod } : {}),
+					...(links ? { links } : {}),
+				};
+			},
 		}),
 	],
 	markdown: {
@@ -124,6 +222,7 @@ export default defineConfig({
 				remarkExcerpt,
 				remarkGithubAdmonitionsToDirectives,
 				remarkDirective,
+				remarkNormalizePostHeadings,
 				remarkSectionize,
 				parseDirectiveNode,
 			],

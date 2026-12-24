@@ -41,6 +41,10 @@ export async function getSortedPosts(): Promise<CollectionEntry<"posts">[]> {
 	return sorted;
 }
 
+export async function getAllSortedPosts(): Promise<CollectionEntry<"posts">[]> {
+	return getRawSortedPosts("all");
+}
+
 export async function getSortedJapanesePosts(): Promise<
 	CollectionEntry<"posts">[]
 > {

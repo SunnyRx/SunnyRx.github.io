@@ -17,6 +17,7 @@ export function getLinkPresets(lang?: string): { [key in LinkPreset]: NavBarLink
 		[LinkPreset.About]: {
 			name: i18n(I18nKey.about, lang),
 			url: "/about/",
+			urlJa: "/ja/about/",
 		},
 		[LinkPreset.Archive]: {
 			name: i18n(I18nKey.archive, lang),

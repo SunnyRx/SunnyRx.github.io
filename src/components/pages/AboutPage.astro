@@ -6,6 +6,7 @@ import type { MarkdownHeading } from "astro";
 import { Icon } from "astro-icon/components";
 import { url } from "@utils/url-utils";
 import { profileConfig } from "../../config";
+import { buildProfilePageJsonLd } from "../../utils/structured-data";
 import { friendLinks } from "../../data/friends";
 
 const lang = Astro.locals.lang;
@@ -81,12 +82,14 @@ const headings: MarkdownHeading[] = isJapanese
 
 const zhUrl = new URL(url("/about/"), Astro.site);
 const jaUrl = new URL(url("/ja/about/"), Astro.site);
+const profileJsonLd = buildProfilePageJsonLd(Astro.site ?? Astro.url, lang);
 ---
 <MainGridLayout title={i18n(I18nKey.about, lang)} description={isJapanese ? "暮らしを愛し、夢を追う魔法使い。ずっと自分のゲームを作りたいと思っています。" : "热爱生活和追梦的魔法师，一直想创作游戏。"} lang={lang} headings={headings}>
 	<Fragment slot="head">
 		<link rel="alternate" hreflang="zh-Hans" href={zhUrl} />
 		<link rel="alternate" hreflang="ja" href={jaUrl} />
 		<link rel="alternate" hreflang="x-default" href={zhUrl} />
+		<script is:inline type="application/ld+json" set:html={JSON.stringify(profileJsonLd)}></script>
 	</Fragment>
 	<div class="flex flex-col gap-4 w-full" data-pagefind-body>
 		<!-- Intro & Story (distinct from desktop sidebar card) -->

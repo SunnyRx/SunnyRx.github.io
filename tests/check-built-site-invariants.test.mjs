@@ -728,7 +728,9 @@ test("the undated FRP legacy alias resolves to its new post", async () => {
 
 	const files = {
 		"index.html": pageHtml({ body: "<p>Home</p>" }),
-		"posts/simple-to-use-frp/index.html": pageHtml({ body: "<p>Post</p>" }),
+		"posts/simple-to-use-frp/index.html": pageHtml({
+			body: '<h1 data-pagefind-meta="title">Post</h1><div class="markdown-content"><h2>Section</h2></div>',
+		}),
 	};
 	for (const [fromRoute, toRoute] of entries) {
 		files[routeToFilePath(fromRoute)] = redirectHtml(toRoute);

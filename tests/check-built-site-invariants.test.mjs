@@ -27,13 +27,24 @@ const legacySlugRedirectsPath = fileURLToPath(
 	new URL("../src/data/legacy-slug-redirects.ts", import.meta.url),
 );
 
+const DEFAULT_DISCOVERY_LINKS = [
+	'<link rel="alternate" type="text/plain" title="llms.txt" href="https://example.invalid/llms.txt" />',
+	'<link rel="alternate" type="application/rss+xml" title="Blog" href="https://example.invalid/rss.xml" />',
+	'<link rel="alternate" type="application/feed+json" title="Blog" href="https://example.invalid/feed.json" />',
+].join("");
+
 function pageHtml({
 	body = "",
 	head = "",
 	toc = "",
 	includeMain = true,
 	includeToc = true,
+	includeDiscoveryLinks = true,
+	markdownUrl = null,
 } = {}) {
+	const discoveryLinks = includeDiscoveryLinks
+		? `${markdownUrl ? `<link rel="alternate" type="text/markdown" href="${markdownUrl}" />` : ""}${DEFAULT_DISCOVERY_LINKS}`
+		: "";
 	const mainBlock = includeMain ? `<main>${body}</main>` : body;
 	const tocBlock = includeToc
 		? `<div id="toc"><table-of-contents>${toc}</table-of-contents></div>`
@@ -42,7 +53,7 @@ function pageHtml({
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  ${head}
+  ${discoveryLinks}${head}
 </head>
 <body>
   ${mainBlock}
@@ -118,9 +129,11 @@ test("post pages require one visible title h1 and no body h1", async () => {
 		{
 			"posts/valid/index.html": pageHtml({
 				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h2>Section</h2><h4>Nested source heading</h4></div>',
+				markdownUrl: "https://example.invalid/posts/valid.md",
 			}),
 			"ja/posts/invalid/index.html": pageHtml({
 				body: '<h1 data-pagefind-meta="title">Title</h1><div class="markdown-content"><h1>Section</h1><h3>Nested source heading</h3></div>',
+				markdownUrl: "https://example.invalid/ja/posts/invalid.md",
 			}),
 		},
 		async (distDir) => {
@@ -707,7 +720,10 @@ test("all 42 real legacy redirects from src/data/legacy-redirects.ts pass invari
 			const body = isPostTarget
 				? `<h1 data-pagefind-meta="title">${toRoute}</h1><div class="markdown-content"><h2>Section</h2></div>`
 				: `<h1>${toRoute}</h1>`;
-			files[targetFile] = pageHtml({ body });
+			const markdownUrl = isPostTarget
+				? `https://example.invalid${toRoute.slice(0, -1)}.md`
+				: null;
+			files[targetFile] = pageHtml({ body, markdownUrl });
 		}
 	}
 
@@ -730,6 +746,7 @@ test("the undated FRP legacy alias resolves to its new post", async () => {
 		"index.html": pageHtml({ body: "<p>Home</p>" }),
 		"posts/simple-to-use-frp/index.html": pageHtml({
 			body: '<h1 data-pagefind-meta="title">Post</h1><div class="markdown-content"><h2>Section</h2></div>',
+			markdownUrl: "https://example.invalid/posts/simple-to-use-frp.md",
 		}),
 	};
 	for (const [fromRoute, toRoute] of entries) {
@@ -1153,15 +1170,15 @@ test("regression: malformed intermediate fragments (#%ZZ) overwritten by subsequ
 				),
 			);
 			assert.ok(
-					result.errors.some((error) =>
-						error.includes(
-							"bad-final/index.html: malformed redirect target fragment: /direct/#%ZZ",
-						),
+				result.errors.some((error) =>
+					error.includes(
+						"bad-final/index.html: malformed redirect target fragment: /direct/#%ZZ",
 					),
-				);
-			},
-		);
-	});
+				),
+			);
+		},
+	);
+});
 
 test("head discovery links pass when unique, within 2000 chars, and before style/script", async () => {
 	await withSyntheticDist(
@@ -1171,6 +1188,7 @@ test("head discovery links pass when unique, within 2000 chars, and before style
 			"rss.xml": "<rss></rss>",
 			"feed.json": "{}",
 			"posts/sample/index.html": pageHtml({
+				includeDiscoveryLinks: false,
 				head: [
 					'<link rel="alternate" type="text/markdown" href="/posts/sample.md" />',
 					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
@@ -1182,8 +1200,11 @@ test("head discovery links pass when unique, within 2000 chars, and before style
 				body: '<h1 data-pagefind-meta="title">Sample</h1><div class="markdown-content"><h2>Intro</h2></div>',
 			}),
 			"index.html": pageHtml({
+				includeDiscoveryLinks: false,
 				head: [
 					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
+					'<link rel="alternate" type="application/rss+xml" title="Blog" href="/rss.xml" />',
+					'<link rel="alternate" type="application/feed+json" title="Blog" href="/feed.json" />',
 					"<script>window.x = 1;</script>",
 					"<style>body{}</style>",
 				].join(""),
@@ -1202,9 +1223,12 @@ test("head discovery link invariants catch duplicates, late offsets, ordering af
 	await withSyntheticDist(
 		{
 			"llms.txt": "# Site\n",
+			"rss.xml": "<rss></rss>",
+			"feed.json": "{}",
 			"index.md": "# Home\n",
 			"posts/sample.md": "# Sample\n",
 			"index.html": pageHtml({
+				includeDiscoveryLinks: false,
 				head: [
 					`<meta name="description" content="${padding}" />`,
 					"<script>window.x = 1;</script>",
@@ -1212,6 +1236,8 @@ test("head discovery link invariants catch duplicates, late offsets, ordering af
 					'<link rel="alternate" type="text/markdown" href="/index.md" />',
 					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
 					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
+					'<link rel="alternate" type="application/rss+xml" title="Blog" href="/rss.xml" />',
+					'<link rel="alternate" type="application/feed+json" title="Blog" href="/feed.json" />',
 				].join(""),
 				body: "<p>Home</p>",
 			}),
@@ -1241,6 +1267,55 @@ test("head discovery link invariants catch duplicates, late offsets, ordering af
 			assert.ok(
 				result.errors.some((error) =>
 					error.includes("must appear before first <style>"),
+				),
+			);
+		},
+	);
+});
+
+test("head discovery link invariants catch missing required links and nested duplicate links inside <head>", async () => {
+	await withSyntheticDist(
+		{
+			"llms.txt": "# Site\n",
+			"rss.xml": "<rss></rss>",
+			"feed.json": "{}",
+			"index.html": pageHtml({
+				includeDiscoveryLinks: false,
+				body: "<p>Home</p>",
+			}),
+			"posts/missing-md/index.html": pageHtml({
+				body: '<h1 data-pagefind-meta="title">Missing MD</h1><div class="markdown-content"><h2>Intro</h2></div>',
+			}),
+			"nested/index.html": pageHtml({
+				head: '<noscript><link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" /></noscript>',
+				body: "<p>Nested</p>",
+			}),
+		},
+		async (distDir) => {
+			const result = await checkBuiltSiteInvariants(distDir);
+			assert.ok(
+				result.errors.includes(
+					'index.html: missing required discovery link "llms.txt"',
+				),
+			);
+			assert.ok(
+				result.errors.includes(
+					'index.html: missing required discovery link "rss.xml"',
+				),
+			);
+			assert.ok(
+				result.errors.includes(
+					'index.html: missing required discovery link "feed.json"',
+				),
+			);
+			assert.ok(
+				result.errors.includes(
+					'posts/missing-md/index.html: post page is missing required discovery link "text/markdown"',
+				),
+			);
+			assert.ok(
+				result.errors.includes(
+					'nested/index.html: duplicate discovery link "llms.txt" (2 occurrences)',
 				),
 			);
 		},

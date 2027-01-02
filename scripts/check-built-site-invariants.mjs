@@ -8,6 +8,7 @@ const defaultOutputRoot = path.join(repositoryRoot, "dist");
 const validationOrigin = "https://site-output.invalid";
 const MAX_CYCLE_PREVIEW_NODES = 8;
 const MAX_DISCOVERY_LINK_OFFSET = 2000;
+const REQUIRED_DISCOVERY_LINKS = ["llms.txt", "rss.xml", "feed.json"];
 
 const REFRESH_CONTENT_PATTERN =
 	/^\s*\d+(?:\.\d+)?\s*[;,]\s*url\s*=\s*(?:"([^"]*)"|'([^']*)'|(.*?))\s*$/i;
@@ -117,14 +118,25 @@ function getDiscoveryLinkKind(node) {
 	return null;
 }
 
-function checkHeadDiscoveryLinks(document, relativeFile, errors) {
-	const head = findElement(document, (node) => node.tagName === "head");
+function checkHeadDiscoveryLinks(document, html, relativeFile, errors) {
+	const initialHead = findElement(document, (node) => node.tagName === "head");
+	if (!initialHead) return;
+
+	const hasNoscriptInHead = Boolean(
+		findElement(initialHead, (node) => node.tagName === "noscript"),
+	);
+	const scanDocument = hasNoscriptInHead
+		? parse(html, { scriptingEnabled: false, sourceCodeLocationInfo: true })
+		: document;
+	const head = hasNoscriptInHead
+		? findElement(scanDocument, (node) => node.tagName === "head")
+		: initialHead;
 	if (!head) return;
 
 	const isPostPage = /^(?:ja\/)?posts\/.+\/index\.html$/.test(relativeFile);
 	let firstStyleOffset = Number.POSITIVE_INFINITY;
 	let firstScriptOffset = Number.POSITIVE_INFINITY;
-	walkElements(document, (node) => {
+	walkElements(scanDocument, (node) => {
 		const offset = node.sourceCodeLocation?.startOffset;
 		if (typeof offset !== "number") return;
 		if (node.tagName === "style" && offset < firstStyleOffset) {
@@ -135,9 +147,9 @@ function checkHeadDiscoveryLinks(document, relativeFile, errors) {
 	});
 
 	const seenCounts = new Map();
-	for (const child of head.childNodes ?? []) {
-		const kind = getDiscoveryLinkKind(child);
-		if (!kind) continue;
+	walkElements(head, (node) => {
+		const kind = getDiscoveryLinkKind(node);
+		if (!kind) return;
 		seenCounts.set(kind, (seenCounts.get(kind) ?? 0) + 1);
 
 		if (kind === "text/markdown" && !isPostPage) {
@@ -146,10 +158,10 @@ function checkHeadDiscoveryLinks(document, relativeFile, errors) {
 			);
 		}
 
-		const loc = child.sourceCodeLocation;
+		const loc = node.sourceCodeLocation;
 		const startOffset = loc?.startOffset;
 		const endOffset = loc?.endOffset ?? startOffset;
-		if (typeof startOffset !== "number") continue;
+		if (typeof startOffset !== "number") return;
 
 		if (endOffset > MAX_DISCOVERY_LINK_OFFSET) {
 			errors.push(
@@ -166,6 +178,17 @@ function checkHeadDiscoveryLinks(document, relativeFile, errors) {
 				`${relativeFile}: discovery link "${kind}" (offset ${startOffset}) must appear before first <script> (offset ${firstScriptOffset})`,
 			);
 		}
+	});
+
+	for (const kind of REQUIRED_DISCOVERY_LINKS) {
+		if ((seenCounts.get(kind) ?? 0) === 0) {
+			errors.push(`${relativeFile}: missing required discovery link "${kind}"`);
+		}
+	}
+	if (isPostPage && (seenCounts.get("text/markdown") ?? 0) === 0) {
+		errors.push(
+			`${relativeFile}: post page is missing required discovery link "text/markdown"`,
+		);
 	}
 
 	for (const [kind, count] of seenCounts) {
@@ -410,7 +433,7 @@ export async function checkBuiltSiteInvariants(outputRoot = defaultOutputRoot) {
 
 		pageCount += 1;
 		checkArticleHeadingSemantics(document, relativeFile, errors);
-		checkHeadDiscoveryLinks(document, relativeFile, errors);
+		checkHeadDiscoveryLinks(document, html, relativeFile, errors);
 		let mainCount = 0;
 		let tocContainerCount = 0;
 		const idCounts = new Map();

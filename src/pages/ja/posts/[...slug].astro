@@ -49,10 +49,9 @@ const jsonLd = buildBlogPostingJsonLd({
 	lang: "ja",
 });
 ---
-<MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang="ja" setOGTypeArticle={true} headings={headings}>
+<MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang="ja" setOGTypeArticle={true} markdownUrl={markdownUrl} headings={headings}>
     <Fragment slot="head">
         <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
-        <link rel="alternate" type="text/markdown" href={markdownUrl} />
         {translations.map((t) => (
             <link rel="alternate" hreflang={t.hreflang} href={new URL(t.url, Astro.site)} />
         ))}

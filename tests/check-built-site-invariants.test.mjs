@@ -1153,10 +1153,94 @@ test("regression: malformed intermediate fragments (#%ZZ) overwritten by subsequ
 				),
 			);
 			assert.ok(
-				result.errors.some((error) =>
-					error.includes(
-						"bad-final/index.html: malformed redirect target fragment: /direct/#%ZZ",
+					result.errors.some((error) =>
+						error.includes(
+							"bad-final/index.html: malformed redirect target fragment: /direct/#%ZZ",
+						),
 					),
+				);
+			},
+		);
+	});
+
+test("head discovery links pass when unique, within 2000 chars, and before style/script", async () => {
+	await withSyntheticDist(
+		{
+			"posts/sample.md": "# Sample\n",
+			"llms.txt": "# Site\n",
+			"rss.xml": "<rss></rss>",
+			"feed.json": "{}",
+			"posts/sample/index.html": pageHtml({
+				head: [
+					'<link rel="alternate" type="text/markdown" href="/posts/sample.md" />',
+					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
+					'<link rel="alternate" type="application/rss+xml" title="Blog" href="/rss.xml" />',
+					'<link rel="alternate" type="application/feed+json" title="Blog" href="/feed.json" />',
+					"<script>window.x = 1;</script>",
+					"<style>body{}</style>",
+				].join(""),
+				body: '<h1 data-pagefind-meta="title">Sample</h1><div class="markdown-content"><h2>Intro</h2></div>',
+			}),
+			"index.html": pageHtml({
+				head: [
+					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
+					"<script>window.x = 1;</script>",
+					"<style>body{}</style>",
+				].join(""),
+				body: "<p>Home</p>",
+			}),
+		},
+		async (distDir) => {
+			const result = await checkBuiltSiteInvariants(distDir);
+			assert.deepEqual(result.errors, []);
+		},
+	);
+});
+
+test("head discovery link invariants catch duplicates, late offsets, ordering after script/style, and non-post text/markdown", async () => {
+	const padding = "x".repeat(2100);
+	await withSyntheticDist(
+		{
+			"llms.txt": "# Site\n",
+			"index.md": "# Home\n",
+			"posts/sample.md": "# Sample\n",
+			"index.html": pageHtml({
+				head: [
+					`<meta name="description" content="${padding}" />`,
+					"<script>window.x = 1;</script>",
+					"<style>body{}</style>",
+					'<link rel="alternate" type="text/markdown" href="/index.md" />',
+					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
+					'<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt" />',
+				].join(""),
+				body: "<p>Home</p>",
+			}),
+		},
+		async (distDir) => {
+			const result = await checkBuiltSiteInvariants(distDir);
+			assert.ok(
+				result.errors.some((error) =>
+					error.includes("non-post page must not emit alternate text/markdown link"),
+				),
+			);
+			assert.ok(
+				result.errors.some((error) =>
+					error.includes('duplicate discovery link "llms.txt"'),
+				),
+			);
+			assert.ok(
+				result.errors.some((error) =>
+					error.includes('discovery link "llms.txt" ends at offset'),
+				),
+			);
+			assert.ok(
+				result.errors.some((error) =>
+					error.includes("must appear before first <script>"),
+				),
+			);
+			assert.ok(
+				result.errors.some((error) =>
+					error.includes("must appear before first <style>"),
 				),
 			);
 		},

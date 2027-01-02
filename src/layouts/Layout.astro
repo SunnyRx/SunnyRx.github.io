@@ -37,9 +37,11 @@ interface Props {
 	description?: string;
 	lang?: string;
 	setOGTypeArticle?: boolean;
+	markdownUrl?: string;
 }
 
-let { title, banner, description, lang, setOGTypeArticle } = Astro.props;
+let { title, banner, description, lang, setOGTypeArticle, markdownUrl } =
+	Astro.props;
 
 // apply a class to the body element to decide the height of the banner, only used for initial page load
 // Swup can update the body for each page visit, but it's after the page transition, causing a delay for banner height change
@@ -111,9 +113,12 @@ const bannerOffset =
 >
 	<head>
 
-		<title>{pageTitle}</title>
-
 		<meta charset="UTF-8" />
+		<title>{pageTitle}</title>
+		{markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
+		<link rel="alternate" type="text/plain" title="llms.txt" href={`${Astro.site}llms.txt`} />
+		<link rel="alternate" type="application/rss+xml" title={profileConfig.name} href={`${Astro.site}rss.xml`} />
+		<link rel="alternate" type="application/feed+json" title={profileConfig.name} href={`${Astro.site}feed.json`} />
 		<meta name="google-site-verification" content="pl6aYNc1YfMwDiZvmmtT5wcLJNo9phMoeFVsDQs4S_E" />
 		<!-- Google Analytics (GA4) -->
 		<script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-4E2ZXH489S"></script>
@@ -190,10 +195,6 @@ const bannerOffset =
 
 
 		<slot name="head"></slot>
-
-		<link rel="alternate" type="application/rss+xml" title={profileConfig.name} href={`${Astro.site}rss.xml`}/>
-		<link rel="alternate" type="application/feed+json" title={profileConfig.name} href={`${Astro.site}feed.json`}/>
-		<link rel="alternate" type="text/plain" title="llms.txt" href={`${Astro.site}llms.txt`}/>
 
 	</head>
 	<body class=" min-h-screen transition " class:list={[{"lg:is-home": isHomePage, "enable-banner": enableBanner}]}
